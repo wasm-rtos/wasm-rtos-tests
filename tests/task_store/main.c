@@ -1,8 +1,8 @@
 /*
  * A task is a store (wasm-rtos decision 18): two processes of one program
  * share its module, charged to neither, and the one that parsed it can go
- * first; a task held to a memory limit is refused memory.grow past it,
- * alone, while another task grows freely.
+ * first; a task held to a limit of its linear memory and tables is refused
+ * memory.grow past it, alone, while another task grows freely.
  */
 #include "os.h"
 #include <stdint.h>
@@ -44,12 +44,14 @@ static int32_t run_to_end(OsTaskHandle task)
     return (int32_t)value.value.i32;
 }
 
-static uint32_t interpreter_bytes(OsTaskHandle task)
+static OsTaskMemoryUsage usage_of(OsTaskHandle task)
 {
     OsTaskMemoryUsage usage = {0};
     os_task_get_memory_usage(task, &usage);
-    return usage.interpreter_bytes;
+    return usage;
 }
+
+static uint32_t interpreter_bytes(OsTaskHandle task) { return usage_of(task).interpreter_bytes; }
 
 int main(void)
 {
@@ -78,8 +80,8 @@ int main(void)
               os_task_create(&free_one, bytes, size, "app_main", "free", 0U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
           "two tasks of the program");
     check(os_task_set_memory_limit(NULL, 1U) == OS_STATUS_INVALID_ARGUMENT &&
-              os_task_set_memory_limit(limited, interpreter_bytes(limited) + 3U * 65536U + 4096U) == OS_STATUS_OK,
-          "a limit of three pages more for one of them");
+              os_task_set_memory_limit(limited, usage_of(limited).linear_memory_bytes + 3U * 65536U) == OS_STATUS_OK,
+          "a limit of its memory and three pages more for one of them");
     check(run_to_end(limited) == 3, "it grows by three pages, then memory.grow gives -1");
     check(run_to_end(free_one) == 63, "the other grows by all 63");
     check(os_task_get_state(limited) == OS_TASK_DEAD && os_task_get_exit_reason(limited) == OS_TASK_EXIT_RETURNED,
