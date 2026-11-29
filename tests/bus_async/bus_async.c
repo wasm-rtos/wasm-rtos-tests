@@ -1,4 +1,5 @@
 #include <wasm-rtos.h>
+#include <wasm-rtos-devices.h>
 
 /* The JEDEC id of the flash on chip select cs: a command, then three bytes back. */
 static int32_t read_id(const char* cs)

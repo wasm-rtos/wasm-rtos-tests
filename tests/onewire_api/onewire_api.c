@@ -1,4 +1,5 @@
 #include <wasm-rtos.h>
+#include <wasm-rtos-devices.h>
 
 #define BUS "ow0"
 

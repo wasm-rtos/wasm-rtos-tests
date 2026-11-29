@@ -1,4 +1,5 @@
 #include <wasm-rtos.h>
+#include <wasm-rtos-devices.h>
 
 /*
  * Programs that hold every kind of device and use them while they sleep
