@@ -1,0 +1,11 @@
+PASS the program, and the kernel
+PASS two processes of one program, one program loaded
+PASS a task that parsed the module for itself is charged for it; a process of the program is not
+PASS the process that parsed the program's module deleted first
+PASS the other runs to its end and is deleted
+PASS the task with its own module too
+PASS two tasks of the program
+PASS a limit of its memory and three pages more for one of them
+PASS it grows by three pages, then memory.grow gives -1
+PASS the other grows by all 63
+PASS the limited one ended as it chose: refused memory, not killed

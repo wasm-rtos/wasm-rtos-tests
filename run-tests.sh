@@ -82,6 +82,10 @@ for dir in tests/*; do
     if [ "$name" = "custom_page_size" ]; then
         guest_flags=(-Wl,--page-size=1 -Wl,-z,stack-size=4096)
     fi
+    if [ "$name" = "task_store" ]; then
+        # One page of at most 64: main.c counts the pages memory.grow gives.
+        guest_flags=(-Wl,-z,stack-size=4096 -Wl,--initial-memory=65536 -Wl,--max-memory=4194304)
+    fi
     if [ "$name" = "page_clean" ]; then
         # 4 KB of stack keeps the sleeper's memory at two pages (32 frames).
         guest_flags=(-Wl,-z,stack-size=4096)
@@ -131,8 +135,8 @@ for dir in tests/*; do
         native_flags+=(-DOS_HAS_PROCESSES=0 -DOS_HAS_FS=0)
     elif [ "$name" = "preempt_memory_grow" ]; then
         native_flags+=(-DOS_TASK_SLICE_FUEL=1ULL)
-    elif [ "$name" = "task_memory_usage" ]; then
-        native_flags+=(-DOS_HAS_MEMORY_ACCOUNTING=1)
+    elif [ "$name" = "task_memory_usage" ] || [ "$name" = "task_store" ]; then
+        native_flags+=(-DOS_HAS_MEMORY_ACCOUNTING=1 -DWM_STORE_BYTES=1)
     elif [ "$name" = "snapshot_portable" ]; then
         # Short slices stop the program in many places.
         native_flags+=(-DOS_TASK_SLICE_FUEL=997ULL)
