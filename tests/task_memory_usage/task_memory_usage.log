@@ -25,7 +25,7 @@ PASS linear memory grew by one page plus at most the spare room
 PASS the code that ran is decoded
 PASS the interpreter total grew with the memory in RAM
 PASS spawn the module as a process
-MEASURED spawned, created stack=8200 linear=65536 resident=65536 code=0 interpreter=78643 image=641 kernel=488 total=79772
+MEASURED spawned, created stack=8200 linear=65536 resident=65536 code=0 interpreter=78643 image=721 kernel=488 total=79852
 PASS the kernel's copy of the module is counted
 PASS total includes the copy
 PASS NULL task is rejected
