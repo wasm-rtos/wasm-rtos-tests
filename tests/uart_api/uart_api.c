@@ -1,4 +1,5 @@
 #include <wasm-rtos.h>
+#include <wasm-rtos-devices.h>
 
 int32_t app_main_try(void)
 {

@@ -24,7 +24,7 @@ if [ -z "${WASI_TARGET:-}" ]; then
     fi
     rm -rf "$probe_dir"
 fi
-wasi_flags=(--target="$WASI_TARGET" ${wasi_sysroot_flags[@]+"${wasi_sysroot_flags[@]}"} -Iwasm-rtos/include)
+wasi_flags=(--target="$WASI_TARGET" ${wasi_sysroot_flags[@]+"${wasi_sysroot_flags[@]}"} -Iwasm-rtos/include -Ilibraries/devices)
 echo "WASI target: $WASI_TARGET"
 failed=0
 found=0
@@ -115,7 +115,7 @@ for dir in tests/*; do
             export_flags+=("-Wl,--export=$export_name")
         done
 
-        if ! "$WASM_CC" --target=wasm32 -nostdlib -Iwasm-rtos/include -Wl,--no-entry -O0 "${export_flags[@]}" ${guest_flags[@]+"${guest_flags[@]}"} -o "$wasm" "$source" >"$build_log" 2>&1; then
+        if ! "$WASM_CC" --target=wasm32 -nostdlib -Iwasm-rtos/include -Ilibraries/devices -Wl,--no-entry -O0 "${export_flags[@]}" ${guest_flags[@]+"${guest_flags[@]}"} -o "$wasm" "$source" >"$build_log" 2>&1; then
             { echo "FAIL building $wasm"; cat "$build_log"; } | tee "$log"
             failed=1
             continue
