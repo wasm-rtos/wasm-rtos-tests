@@ -340,6 +340,15 @@ int main(void)
         os_queue_delete(queue);
     }
 
+    /* Its limit lowered below what it has: back from swap it gets its own again (its table too); the limit holds for growth. */
+    t = create(&b, "app_main_caller");
+    run_until_waiting(t);
+    ok(os_task_set_memory_limit(t, usage_of(t).linear_memory_bytes) == OS_STATUS_OK && os_task_swap_out(t) == OS_STATUS_OK,
+       "a task with a table of its own, its limit lowered to its memory alone, swapped out");
+    os_tick(100U);
+    ok(run_to_result(t) == 2, "it comes back with its memory and its table, and ends");
+    os_task_delete(t);
+
     /* Storage failures. */
     t = create(&b, "app_main_sleeper");
     run_until_waiting(t);

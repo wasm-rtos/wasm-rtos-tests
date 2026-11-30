@@ -53,3 +53,16 @@ uint32_t app_main_worker(void)
         value = value * 1103515245U + 12345U + table[(i * 7U) % (sizeof(table) / sizeof(table[0]))];
     return value;
 }
+
+/* Called through a table of functions: the instance has a table of its own, made again when it comes back. */
+static uint32_t survived(uint32_t ok) { return ok ? 2U : 0U; }
+static uint32_t lost(uint32_t ok) { return ok ? 0U : 3U; }
+uint32_t (*volatile g_calls[2])(uint32_t) = { lost, survived };
+
+/* As the sleeper, its answer through the table: 2 when it survived. */
+uint32_t app_main_caller(void)
+{
+    uint32_t before = fill(9U);
+    wr_sleep_ms(100U);
+    return g_calls[1](check() == before);
+}
