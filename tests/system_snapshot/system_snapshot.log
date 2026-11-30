@@ -8,6 +8,7 @@ PASS an object made after the restore gets an id of its own
 PASS every program ends with the result of the run never stopped
 PASS the host's timer notified the ticker as often
 PASS saved and restored after every millisecond
+PASS saved again right after each restore, the system writes the same bytes
 PASS and every program still ends with the same result
 PASS a sleeper saved 30 ms into 100 ms, asleep 50 ms
 PASS it wakes 20 ms after the restore and sees its 100 ms go by
