@@ -265,6 +265,18 @@ static uint32_t notifications(void)
     return os_task_get_notification_value(os_task_find_by_id(g_ids[4]));
 }
 
+/*
+ * Saved again right after a restore: the same bytes, so whatever the save
+ * wrote, the restore put back (a field written but not read would differ).
+ */
+static int saves_the_same(const Stream* s)
+{
+    static Stream again;
+    again.n = 0;
+    again.at = 0;
+    return os_system_save(stream_write, &again) == OS_STATUS_OK && again.n == s->n && memcmp(again.d, s->d, s->n) == 0;
+}
+
 /* Save, lose everything as in deep sleep, start again and restore. */
 static OsStatus sleep_and_wake(Stream* s, const uint8_t* tar, uint32_t tar_size, uint32_t slept_ms, OsStatus* out_save)
 {
@@ -353,6 +365,7 @@ int main(void)
     /* Saved and restored after every millisecond. */
     {
         uint32_t restores = 0;
+        uint32_t differ = 0;
         int all_ok = 1;
         boot(tar, tar_size);
         start();
@@ -364,10 +377,12 @@ int main(void)
                 all_ok = 0;
                 break;
             }
+            differ += !saves_the_same(&s);
             ++restores;
         }
         printf("  %u restores\n", restores);
         ok(all_ok && restores > 50U, "saved and restored after every millisecond");
+        ok(differ == 0U, "saved again right after each restore, the system writes the same bytes");
         ok(same_results(0U) && notifications() == g_expected_notifications,
            "and every program still ends with the same result");
         os_shutdown();
