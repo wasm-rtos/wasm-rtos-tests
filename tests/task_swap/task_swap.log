@@ -23,6 +23,19 @@ PASS it stays paused, out of RAM
 PASS resumed, it comes back and finishes
 PASS a task that has not started leaves without a state
 PASS the result is the same as without swapping
+PASS a sleeper swapped out
+PASS with no room to come back it waits, swapped out, and does not end
+PASS and takes no slices while it waits
+PASS a task deleted gives its RAM up and wakes it
+PASS it comes back and finds its memory intact
+PASS short at any step of coming back, it never ends and comes back once there is room
+PASS two sleepers swapped out
+PASS both wait for room, and neither wakes the other
+PASS one deleted, the other comes back
+PASS a sleeper swapped out beside a receiver waiting for ever
+PASS a task of a higher priority is not swapped out for it
+PASS of the same priority, the receiver leaves RAM and the sleeper comes back and ends
+PASS the receiver comes back for its item
 PASS a failed write leaves the task in RAM and no state behind
 PASS and it carries on
 PASS swap out once more
