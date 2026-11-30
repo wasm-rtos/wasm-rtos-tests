@@ -36,6 +36,8 @@ PASS a sleeper swapped out beside a receiver waiting for ever
 PASS a task of a higher priority is not swapped out for it
 PASS of the same priority, the receiver leaves RAM and the sleeper comes back and ends
 PASS the receiver comes back for its item
+PASS a task with a table of its own, its limit lowered to its memory alone, swapped out
+PASS it comes back with its memory and its table, and ends
 PASS a failed write leaves the task in RAM and no state behind
 PASS and it carries on
 PASS swap out once more
