@@ -413,6 +413,43 @@ int main(void)
         os_task_delete(t);
     }
 
+    /*
+     * Short of heap beside a task left alone, at every amount from 256 bytes to 12 KiB free: the task never waits
+     * for ever. Where it stopped is read with no heap (vm decision 28), and short of heap a running task swaps the
+     * other one out first (decision 19). Once it waited for ever at 256 to 512 and 2816 to 4096 bytes: nothing
+     * could swap out, the swap-out itself needing its function translated again.
+     */
+    {
+        uint32_t extra = 0U;
+        uint32_t stuck = 0U;
+        uint32_t wrong = 0U;
+        for (extra = 256U; extra <= 12288U; extra += 256U)
+        {
+            OsTaskHandle receiver = NULL;
+            OsValue v;
+            uint32_t i = 0U;
+            wm_code_cache_trim(0U);
+            receiver = create(&b, "app_main_receiver");
+            run_until_waiting(receiver);
+            wm_code_cache_trim(0U);
+            t = create(&b, "app_main_sleeper");
+            g_heap_limit = g_heap_used + extra;
+            for (i = 0U; i < 50U && os_task_get_state(t) != OS_TASK_DEAD; i++)
+            {
+                os_tick(10U);
+                os_schedule();
+            }
+            stuck += os_task_get_state(t) != OS_TASK_DEAD;
+            wrong += os_task_get_state(t) == OS_TASK_DEAD &&
+                     (os_task_get_return_value(t, &v) != OS_STATUS_OK || v.value.i32 != 1);
+            g_heap_limit = SIZE_MAX;
+            os_task_delete(t);
+            os_task_delete(receiver);
+        }
+        printf("     48 amounts of heap beside a task left alone: %u never ended, %u ended wrong\n", stuck, wrong);
+        ok(stuck == 0U && wrong == 0U, "short of heap at any amount, a task never waits for ever beside one that can go");
+    }
+
     /* Its limit lowered below what it has: back from swap it gets its own again (its table too); the limit holds for growth. */
     t = create(&b, "app_main_caller");
     run_until_waiting(t);
