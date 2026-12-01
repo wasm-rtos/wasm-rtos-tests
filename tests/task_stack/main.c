@@ -96,11 +96,10 @@ static OsTaskMemoryUsage usage_of(OsTaskHandle t)
     return u;
 }
 
-/* Stack size without the interpreter's guard slots. */
+/* The size the task's stack was given: what it may grow to. */
 static uint32_t stack_of(OsTaskHandle t)
 {
-    OsTaskMemoryUsage u = usage_of(t);
-    return u.stack_bytes & ~63U;
+    return usage_of(t).stack_limit_bytes;
 }
 
 static OsTaskHandle recursion(Bin* b, uint32_t depth, uint32_t stack_size)
@@ -187,6 +186,21 @@ int main(void)
         fprintf(l, "MEASURED stack peak trivial=%u depth10=%u depth40=%u\n", tiny_peak, peak_10, peak_40);
     ok(tiny_peak > 0U && tiny_peak < peak_10 && peak_10 < peak_40, "deeper calls use more stack");
     ok(peak_40 - peak_10 > 2U * (peak_10 - tiny_peak), "use grows with depth");
+
+    /* The stack starts small and grows as calls need, within what it was given (vm decision 27). */
+    t = recursion(&b, 60U, 0U);
+    {
+        OsTaskMemoryUsage before = usage_of(t);
+        OsTaskMemoryUsage after;
+        ok(before.stack_bytes < before.stack_limit_bytes / 4U, "a new task's stack takes a fraction of its 4 KiB");
+        ok(run_to_result(t) == 60, "recurse 60 deep (the 4 KiB give 64 frames)");
+        after = usage_of(t);
+        ok(after.stack_peak_bytes > before.stack_bytes && after.stack_peak_bytes <= 4096U,
+           "the stack grew past its start for it, within its 4 KiB");
+        printf("stack: %u bytes at the start, peak %u of %u\n", before.stack_bytes, after.stack_peak_bytes,
+               after.stack_limit_bytes);
+    }
+    os_task_delete(t);
 
     /* Overflow traps instead of corrupting memory. */
     t = recursion(&b, 100000U, 0U);
