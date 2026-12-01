@@ -294,6 +294,44 @@ int main(void)
             ok(ended == 0U && back == 32U, "short at any step of coming back, it never ends and comes back once there is room");
         }
 
+        /*
+         * The same with a task left alone beside it (waiting with no deadline):
+         * short at any step, the state read back and its code included, room
+         * is made by swapping that one out, its state through a frame made as
+         * the programs' are (decision 19). Where even that finds no room the
+         * sleeper waits; it never ends, and it comes back.
+         */
+        {
+            uint32_t waited = 0U;
+            uint32_t ended = 0U;
+            uint32_t back = 0U;
+            for (i = 4U; i < 32U; i++)
+            {
+                receiver = create(&b, "app_main_receiver");
+                run_until_waiting(receiver);
+                t = create(&b, "app_main_sleeper");
+                run_until_waiting(t);
+                if (os_task_swap_out(t) == OS_STATUS_OK)
+                {
+                    uint32_t k = 0U;
+                    g_heap_limit = g_heap_used + needs * i / 32U;
+                    os_tick(100U);
+                    for (k = 0U; k < 20U && os_task_get_state(t) != OS_TASK_DEAD; k++)
+                        os_schedule();
+                    waited += os_task_get_state(t) == OS_TASK_WAITING;
+                    ended += os_task_get_state(t) == OS_TASK_DEAD && os_task_get_error(t) != NULL;
+                    g_heap_limit = SIZE_MAX;
+                    os_task_delete(create(&b, "app_main_sleeper"));
+                    back += run_to_result(t) == 1;
+                }
+                os_task_delete(t);
+                os_task_delete(receiver);
+            }
+            printf("     28 limits beside a task left alone: %u waited, %u ended, %u came back\n", waited, ended, back);
+            ok(ended == 0U && back == 28U && waited < 28U,
+               "short at any step beside a task left alone, it never ends, and comes back, mostly at once");
+        }
+
         /* Two waiting for room do not wake each other. */
         t = create(&b, "app_main_sleeper");
         other = create(&b, "app_main_sleeper");
