@@ -105,6 +105,7 @@ int main(void)
     copy_driver.map = NULL;
     l = fopen("proc_spawn_path.log", "a");
     ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    os_processes_add();
     ok(load(&b), "load proc_spawn_path.wasm");
     if (b.d)
     {

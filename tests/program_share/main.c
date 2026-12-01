@@ -198,6 +198,7 @@ static OsStatus stream_read(void* context, void* data, uint32_t size)
 static void boot(void)
 {
     os_init();
+    os_processes_add();
     os_page_store_set(&g_store);
     os_fs_mount("/p", &g_ram_driver, NULL);
 }
@@ -287,22 +288,22 @@ int main(void)
         t[2] = spawn("/p/copy.wasm");
         ok(t[0] && t[1] && t[2], "three processes start");
         ok(os_get_program_count() == 1U, "the same file twice and a copy under another name: one program");
-        ok(t[0] && t[1] && t[2] && t[0]->program == t[1]->program && t[1]->program == t[2]->program &&
+        ok(t[0] && t[1] && t[2] && t[0]->process->program == t[1]->process->program && t[1]->process->program == t[2]->process->program &&
                t[0]->wasm_module == t[2]->wasm_module,
            "they hold the same program and module");
-        ok(g_reads - reads == 2U * a.n && t[0]->program->file.copy != NULL,
+        ok(g_reads - reads == 2U * a.n && t[0]->process->program->file.copy != NULL,
            "the later files were only read to compare them: one copy for the three");
 
         /* The file changes under the running processes. */
         g_files[0] = (File){ "a.wasm", changed, a.n };
         t[3] = spawn("/p/a.wasm");
-        ok(t[3] && os_get_program_count() == 2U && t[3]->program != t[0]->program,
+        ok(t[3] && os_get_program_count() == 2U && t[3]->process->program != t[0]->process->program,
            "a file changed in one byte, the same size, is a new program");
         ok(t[3] && t[3]->wasm_bytes != t[0]->wasm_bytes, "the old processes keep the old bytes");
 
         /* From bytes, as a program starting a child from memory. */
         ok(os_task_spawn(&t[4], a.d, a.n, NULL, 0U, OS_TASK_PRIORITY_NORMAL, 0U) == OS_STATUS_OK && t[4] &&
-               t[4]->program == t[0]->program && os_get_program_count() == 2U,
+               t[4]->process->program == t[0]->process->program && os_get_program_count() == 2U,
            "spawn from equal bytes shares the loaded program, no copy");
 
         run(5);
@@ -310,7 +311,7 @@ int main(void)
         ok(os_task_swap_out(t[0]) == OS_STATUS_OK && os_task_swap_out(t[1]) == OS_STATUS_OK &&
                os_task_swap_out(t[2]) == OS_STATUS_OK && os_task_swap_out(t[4]) == OS_STATUS_OK,
            "swap out every process of the first program");
-        ok(t[0]->program->module == NULL && t[3]->program->module != NULL,
+        ok(t[0]->process->program->module == NULL && t[3]->process->program->module != NULL,
            "its module is freed; the other program keeps its own");
         for (int i = 0; i < 400 && !all_dead(t, 5); i++)
             run(1);
@@ -344,7 +345,7 @@ int main(void)
         ok(os_system_restore(stream_read, &s, NULL, NULL, 0U) == OS_STATUS_OK, "restore them");
         t[0] = os_task_find_by_id(ids[0]);
         t[1] = os_task_find_by_id(ids[1]);
-        ok(t[0] && t[1] && t[0]->program == t[1]->program && os_get_program_count() == 1U,
+        ok(t[0] && t[1] && t[0]->process->program == t[1]->process->program && os_get_program_count() == 1U,
            "restored, they share one program");
         for (int i = 0; i < 400 && !all_dead(t, 2); i++)
             run(1);

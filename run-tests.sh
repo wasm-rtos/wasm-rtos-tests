@@ -129,11 +129,7 @@ for dir in tests/*; do
     fi
 
     native_flags=()
-    if [ "$name" = "proc_disabled" ]; then
-        native_flags+=(-DOS_HAS_PROCESSES=0)
-    elif [ "$name" = "abi_freeze_minimal" ]; then
-        native_flags+=(-DOS_HAS_PROCESSES=0)
-    elif [ "$name" = "preempt_memory_grow" ]; then
+    if [ "$name" = "preempt_memory_grow" ]; then
         native_flags+=(-DOS_TASK_SLICE_FUEL=1ULL)
     elif [ "$name" = "task_memory_usage" ] || [ "$name" = "task_store" ]; then
         native_flags+=(-DOS_HAS_MEMORY_ACCOUNTING=1 -DWM_STORE_BYTES=1)
