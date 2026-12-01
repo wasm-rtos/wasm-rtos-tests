@@ -73,7 +73,7 @@ int main(void)
 {
     Bin b = {0};
     l = fopen("fs_sandbox.log", "a");
-    ok(os_init() == OS_STATUS_OK, "initialize OS with nothing mounted");
+    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS with nothing mounted");
     ok(load(&b), "load fs_sandbox.wasm");
     if (b.d)
     {

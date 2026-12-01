@@ -71,6 +71,9 @@ static OS_HOST_FUNCTION(host_publish)
     return NULL;
 }
 
+static const OsImport g_env[] = {{"host_publish", "v(i)", host_publish}};
+static OsImports g_env_imports = OS_IMPORTS("env", g_env);
+
 int main(void)
 {
     Bin b = {0};
@@ -82,8 +85,8 @@ int main(void)
     int same = 1;
 
     l = fopen("task_memory_access.log", "w");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
-    ok(os_host_import_register("env", "host_publish", "v(i)", host_publish) == OS_STATUS_OK, "register env.host_publish");
+    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_import_add(&g_env_imports) == OS_STATUS_OK, "add env.host_publish");
     ok(load(&b), "load task_memory_access.wasm");
     if (!b.d)
         return 1;

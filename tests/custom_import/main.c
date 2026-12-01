@@ -155,6 +155,21 @@ static OS_HOST_FUNCTION(host_test_value)
     OS_HOST_RETURN(input + 42U);
 }
 
+static const OsImport g_env[] = {{"host_test_value", "i(i)", host_test_value}};
+static OsImports g_env_imports = OS_IMPORTS("env", g_env);
+
+/* The same name in a table added later: the first table added links it. */
+static OS_HOST_FUNCTION(host_test_value_later)
+{
+    OS_HOST_RETURNS(uint32_t);
+    (void)runtime;
+    (void)os_host_user;
+    (void)os_host_memory;
+    OS_HOST_RETURN(1000U);
+}
+static const OsImport g_later[] = {{"host_test_value", "i(i)", host_test_value_later}};
+static OsImports g_later_imports = OS_IMPORTS("env", g_later);
+
 int main(void)
 {
     WasmBinary wasm;
@@ -170,8 +185,10 @@ int main(void)
 
     expect(os_init() == OS_STATUS_OK, "initialize OS");
 
-    status = os_host_import_register("env", "host_test_value", "i(i)", host_test_value);
-    expect(status == OS_STATUS_OK, "register env.host_test_value");
+    status = os_import_add(&g_env_imports);
+    expect(status == OS_STATUS_OK && os_import_add(&g_env_imports) == OS_STATUS_OK &&
+               os_import_add(&g_later_imports) == OS_STATUS_OK,
+           "add env.host_test_value twice, and a later table with the same name");
 
     if (load_wasm(&wasm))
     {
@@ -269,7 +286,6 @@ int main(void)
         free(wasm.bytes);
     }
 
-    os_host_import_clear_all();
     expect(os_get_task_count() == 0U, "OS has no remaining tasks");
 
     log_message("%s custom_import", g_failures == 0 ? "PASS" : "FAIL");

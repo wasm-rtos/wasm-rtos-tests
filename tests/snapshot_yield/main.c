@@ -57,7 +57,7 @@ int main(void)
     uint8_t* snapshot = NULL;
     uint32_t size = 0, written = 0, i;
     log_file = fopen("snapshot_yield.log", "a");
-    expect(os_init() == OS_STATUS_OK, "initialize OS");
+    expect(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
     expect(load(&b), "load snapshot_yield.wasm");
     if (b.data)
     {

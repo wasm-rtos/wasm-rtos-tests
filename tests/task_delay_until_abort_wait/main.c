@@ -97,11 +97,12 @@ static OS_HOST_FUNCTION(abort_wait_import)
     OS_HOST_RETURN((uint32_t)(task != NULL ? os_task_abort_wait(task) : OS_STATUS_TASK_NOT_FOUND));
 }
 
+static const OsImport g_env[] = {{"delay_until", "i(ii)", delay_until_import}, {"abort_wait", "i(i)", abort_wait_import}};
+static OsImports g_env_imports = OS_IMPORTS("env", g_env);
+
 static void register_imports(void)
 {
-    expect(os_host_import_register("env", "delay_until", "i(ii)", delay_until_import) == OS_STATUS_OK &&
-               os_host_import_register("env", "abort_wait", "i(i)", abort_wait_import) == OS_STATUS_OK,
-           "register delay and abort imports");
+    expect(os_import_add(&g_env_imports) == OS_STATUS_OK, "add delay and abort imports");
 }
 
 static OsStatus create_task(
@@ -142,7 +143,7 @@ static void delete_task(OsTaskHandle* task)
 static void reset_os(void)
 {
     os_shutdown();
-    expect(os_init() == OS_STATUS_OK, "reset OS");
+    expect(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "reset OS");
     register_imports();
 }
 
@@ -435,7 +436,7 @@ int main(void)
     expect(load_wasm(&wasm), "load task delay/abort WASM");
     if (wasm.bytes != NULL)
     {
-        expect(os_init() == OS_STATUS_OK, "initialize OS");
+        expect(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
         register_imports();
         test_periodic_phase_and_missed_period(&wasm);
         test_wraparound(&wasm);

@@ -100,7 +100,7 @@ int main(void)
     OsTaskHandle t2 = NULL;
     char expected[512];
     l = fopen("task_output.log", "a");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load task_output.wasm");
     ok(os_output_port_set(&no_write) == OS_STATUS_INVALID_ARGUMENT, "a port without write is rejected");
     ok(os_output_port_set(&port) == OS_STATUS_OK, "install output port");
@@ -141,7 +141,7 @@ int main(void)
         }
 
         /* os_init clears the port. */
-        ok(os_output_port_set(&port) == OS_STATUS_OK && os_init() == OS_STATUS_OK, "reinitialize with a port set");
+        ok(os_output_port_set(&port) == OS_STATUS_OK && os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "reinitialize with a port set");
         t1 = NULL;
         if (os_task_create(&t1, b.d, b.n, "_start", "after_init", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK)
         {

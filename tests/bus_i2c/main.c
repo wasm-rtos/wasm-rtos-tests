@@ -146,7 +146,7 @@ int main(void)
     uint32_t i;
 
     l = fopen("bus_i2c.log", "w");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load bus_i2c.wasm");
     if (!b.d)
         return 1;

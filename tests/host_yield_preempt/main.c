@@ -108,6 +108,10 @@ static uint32_t read_counter(OsTaskHandle t)
     return value;
 }
 
+static const OsImport g_env[] = {
+    {"host_yield", "v()", host_yield}, {"host_preempt", "v()", host_preempt}, {"host_publish", "v(i)", host_publish}};
+static OsImports g_env_imports = OS_IMPORTS("env", g_env);
+
 int main(void)
 {
     Bin b = {0};
@@ -121,10 +125,7 @@ int main(void)
 
     l = fopen("host_yield_preempt.log", "w");
     ok(os_init() == OS_STATUS_OK, "initialize OS");
-    ok(os_host_import_register("env", "host_yield", "v()", host_yield) == OS_STATUS_OK &&
-       os_host_import_register("env", "host_preempt", "v()", host_preempt) == OS_STATUS_OK &&
-       os_host_import_register("env", "host_publish", "v(i)", host_publish) == OS_STATUS_OK,
-       "register host imports");
+    ok(os_import_add(&g_env_imports) == OS_STATUS_OK, "add the host's imports");
     ok(load(&b), "load host_yield_preempt.wasm");
     if (!b.d)
         return 1;

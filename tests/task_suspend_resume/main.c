@@ -86,7 +86,7 @@ int main(void)
     uint32_t runs = 0U;
 
     l = fopen("task_suspend_resume.log", "w");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load task_suspend_resume.wasm");
     if (!b.d)
         return 1;

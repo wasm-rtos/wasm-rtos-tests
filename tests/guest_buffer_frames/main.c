@@ -101,7 +101,7 @@ int main(void)
     uint8_t bytes[12] = {0};
     uint32_t i;
     l = fopen("guest_buffer_frames.log", "a");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
     wm_set_allocator(fragmented);
     ok(load(&b), "load guest_buffer_frames.wasm");
     if (!b.d)

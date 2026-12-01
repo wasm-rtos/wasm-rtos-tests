@@ -61,7 +61,7 @@ int main(void)
     Bin b = {0};
     OsTaskHandle t = NULL;
     l = fopen("entry_detect_command.log", "a");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load entry_detect_command.wasm");
     if (b.d)
     {

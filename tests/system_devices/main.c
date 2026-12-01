@@ -329,6 +329,8 @@ static void boot(void)
     display.keeps_image = (uint8_t)g_display_keeps_image;
 
     os_init();
+
+    os_import_add(&os_wasi);
     hw_gpio_port_set(&g_gpio_port);
     if (g_reordered)
     {

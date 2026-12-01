@@ -166,6 +166,7 @@ static void boot(const uint8_t* tar, uint32_t tar_size)
 {
     static const OsPageStore store = { NULL, SLOTS, 256U, store_write, store_read, NULL, NULL, NULL, NULL };
     os_init();
+    os_import_add(&os_wasi);
     os_page_store_set(&store);
     os_fs_tar_init(&g_tar, tar, tar_size);
     os_fs_mount("/", &os_fs_tar_driver, &g_tar);
