@@ -20,6 +20,9 @@ PASS a finished task still reports its peak
 MEASURED stack peak trivial=4 depth10=192 depth40=672
 PASS deeper calls use more stack
 PASS use grows with depth
+PASS a new task's stack takes a fraction of its 4 KiB
+PASS recurse 60 deep (the 4 KiB give 64 frames)
+PASS the stack grew past its start for it, within its 4 KiB
 PASS create a task that recurses far beyond its 4 KiB
 PASS it traps
 PASS the trap is an exhausted stack

@@ -26,16 +26,22 @@ PASS the result is the same as without swapping
 PASS a sleeper swapped out
 PASS with no room to come back it waits, swapped out, and does not end
 PASS and takes no slices while it waits
+PASS the host saying it gave RAM up wakes it
+PASS still short, it tries and waits again
 PASS a task deleted gives its RAM up and wakes it
 PASS it comes back and finds its memory intact
 PASS short at any step of coming back, it never ends and comes back once there is room
+PASS short at any step beside a task left alone, it never ends and comes back, the other leaving RAM for it
 PASS two sleepers swapped out
 PASS both wait for room, and neither wakes the other
 PASS one deleted, the other comes back
 PASS a sleeper swapped out beside a receiver waiting for ever
 PASS a task of a higher priority is not swapped out for it
-PASS of the same priority, the receiver leaves RAM and the sleeper comes back and ends
+PASS of the same priority, room is made and the sleeper comes back and ends
 PASS the receiver comes back for its item
+PASS short of heap for its code at its first call, a task runs from its start and ends
+PASS predecoded, it waited for the heap, woken by RAM given up
+PASS short of heap at any amount, a task never waits for ever beside one that can go
 PASS a task with a table of its own, its limit lowered to its memory alone, swapped out
 PASS it comes back with its memory and its table, and ends
 PASS a failed write leaves the task in RAM and no state behind
