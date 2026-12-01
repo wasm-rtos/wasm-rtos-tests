@@ -1,5 +1,5 @@
 PASS initialize OS
-PASS kernel is built without processes
+PASS without os_processes_add the host cannot spawn
 PASS load proc_disabled.wasm
 PASS program that imports spawn still loads
 PASS program finishes
