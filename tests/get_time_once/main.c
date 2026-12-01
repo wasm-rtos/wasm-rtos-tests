@@ -73,7 +73,7 @@ int main(void)
     g_log = fopen("get_time_once.log", "w");
     if (!g_log)
         return 1;
-    expect(os_init() == OS_STATUS_OK, "initialize OS");
+    expect(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
     os_tick(1234U);
     expect(os_get_tick_ms() == 1234U, "host tick advanced to 1234 ms");
     expect(load_wasm(&wasm), "load get_time_once.wasm");

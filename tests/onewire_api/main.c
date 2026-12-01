@@ -427,7 +427,7 @@ int main(void)
     uint32_t i;
 
     l = fopen("onewire_api.log", "w");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load onewire_api.wasm");
     if (!b.d)
         return 1;

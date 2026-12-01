@@ -153,7 +153,7 @@ int main(void)
 
     l = fopen("task_swap.log", "w");
     wm_set_allocator(heap);
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load task_swap.wasm");
     if (!b.d)
         return 1;

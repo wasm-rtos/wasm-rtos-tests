@@ -164,7 +164,7 @@ int main(void)
     OsTaskHandle t = NULL;
 
     l = fopen("pwm_api.log", "w");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load pwm_api.wasm");
     if (!b.d)
         return 1;

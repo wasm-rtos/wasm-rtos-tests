@@ -125,7 +125,7 @@ int main(void)
     OsFsTar main_tar;
     OsFsTar extra_tar;
     l = fopen("fs_readdir.log", "a");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
     ok(os_fs_tar_init(&main_tar, main_image, build_main_image(main_image)) == OS_STATUS_OK, "main image is valid");
     ok(os_fs_tar_init(&extra_tar, extra_image, build_extra_image(extra_image)) == OS_STATUS_OK, "extra image is valid");
     ok(os_fs_mount("/", &os_fs_tar_driver, &main_tar) == OS_STATUS_OK, "mount main image at /");

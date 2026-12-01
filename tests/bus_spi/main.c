@@ -178,7 +178,7 @@ int main(void)
     /* Chip select lines have pull-ups on the board: nothing is selected until driven low. */
     memset(g_pin_level, 1, sizeof(g_pin_level));
     l = fopen("bus_spi.log", "w");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load bus_spi.wasm");
     if (!b.d)
         return 1;

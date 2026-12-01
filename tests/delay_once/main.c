@@ -105,7 +105,7 @@ int main(void)
         return 1;
     }
 
-    expect(os_init() == OS_STATUS_OK, "initialize OS");
+    expect(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
 
     if (load_wasm(&wasm))
     {

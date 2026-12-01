@@ -1,4 +1,5 @@
 #include "os.h"
+#include "fs.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -88,9 +89,18 @@ int main(void)
 {
     Bin b = {0};
     OsTaskHandle t = NULL;
+    int files = 0;
     l = fopen(TEST_NAME ".log", "a");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
-    printf("build: processes %d, files %d\n", OS_HAS_PROCESSES, OS_HAS_FS);
+    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    /* Files are there once a file system is mounted (kernel decision 20): an empty tar image. */
+    {
+        static uint8_t empty_tar[1024];
+        static OsFsTar tar;
+        files = os_fs_tar_init(&tar, empty_tar, sizeof(empty_tar)) == OS_STATUS_OK &&
+                os_fs_mount("/", &os_fs_tar_driver, &tar) == OS_STATUS_OK;
+        ok(files, "a file system is mounted");
+    }
+    printf("build: processes %d, files %d\n", OS_HAS_PROCESSES, files);
     ok(load(&b), "load " TEST_NAME ".wasm");
     /* A pin gives programs the gpio driver, so a newer gpio call goes through it. */
     ok(hw_gpio_add_pin("led", 2U, HW_GPIO_CAN_OUTPUT, 0U) == OS_STATUS_OK, "the gpio driver is there");
@@ -113,8 +123,8 @@ int main(void)
         ok(r >= 0 && (r & 0x800) == 0, "an interface 1.8 lacks returns -WR_EUNSUPPORTED");
         ok(r >= 0 && (r & 0x1000) == 0, "a WASI call nothing answers returns ENOSYS");
         ok(r >= 0 && (r & 0x2000) == 0, "spawn above the parent's priority succeeds (or is unsupported)");
-        ok(r >= 0 && (r & 0xff) == (OS_HAS_FS ? WASI_EBADF : WASI_ENOSYS),
-           OS_HAS_FS ? "a WASI file call is answered with files" : "a WASI file call returns ENOSYS without files");
+        ok(r >= 0 && (r & 0xff) == (files ? WASI_EBADF : WASI_ENOSYS),
+           files ? "a WASI file call is answered with files" : "a WASI file call returns ENOSYS without files");
 
         child = other_task(t);
 #if OS_HAS_PROCESSES

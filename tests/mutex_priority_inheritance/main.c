@@ -98,7 +98,7 @@ int main(void)
         return 1;
     }
 
-    expect(os_init() == OS_STATUS_OK, "initialize OS");
+    expect(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
     expect(load_wasm(&wasm), "load mutex test module");
     expect(os_mutex_create(&mutex) == OS_STATUS_OK && mutex != NULL,
            "create mutex");

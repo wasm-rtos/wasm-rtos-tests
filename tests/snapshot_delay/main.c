@@ -58,7 +58,7 @@ int main(void)
     uint8_t blocked_snapshot = 0U;
     uint32_t size = 0, written = 0, i;
     log_file = fopen("snapshot_delay.log", "w");
-    expect(os_init() == OS_STATUS_OK, "initialize OS");
+    expect(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
     expect(load(&b), "load snapshot_delay.wasm");
     if (b.data)
     {

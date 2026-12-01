@@ -115,13 +115,15 @@ static OS_HOST_FUNCTION(notify_import)
                                         : OS_STATUS_TASK_NOT_FOUND));
 }
 
+static const OsImport g_env[] = {{"notify", "i(iii)", notify_import},
+                                 {"notify_wait", "i(iii)", notify_wait_import},
+                                 {"notify_value", "i()", notify_value_import},
+                                 {"notify_take", "i(ii)", notify_take_import}};
+static OsImports g_env_imports = OS_IMPORTS("env", g_env);
+
 static void register_notify_imports(void)
 {
-    expect(os_host_import_register("env", "notify", "i(iii)", notify_import) == OS_STATUS_OK &&
-               os_host_import_register("env", "notify_wait", "i(iii)", notify_wait_import) == OS_STATUS_OK &&
-               os_host_import_register("env", "notify_value", "i()", notify_value_import) == OS_STATUS_OK &&
-               os_host_import_register("env", "notify_take", "i(ii)", notify_take_import) == OS_STATUS_OK,
-           "register notification imports");
+    expect(os_import_add(&g_env_imports) == OS_STATUS_OK, "add notification imports");
 }
 
 static OsStatus create_task(

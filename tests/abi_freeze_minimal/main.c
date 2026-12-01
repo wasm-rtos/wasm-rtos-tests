@@ -8,7 +8,7 @@
  * versions load and calls the kernel lacks return -WR_EUNSUPPORTED; WASI
  * calls nothing answers return ENOSYS; a child asked above its parent runs
  * at the parent's priority, while the host still chooses any. This copy
- * runs on a kernel built without files and processes.
+ * runs on a kernel built without processes, with no file system mounted.
  */
 
 #define TEST_NAME "abi_freeze_minimal"
@@ -87,9 +87,11 @@ int main(void)
 {
     Bin b = {0};
     OsTaskHandle t = NULL;
+    int files = 0;
     l = fopen(TEST_NAME ".log", "a");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
-    printf("build: processes %d, files %d\n", OS_HAS_PROCESSES, OS_HAS_FS);
+    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    /* No file system mounted: the WASI file calls answer ENOSYS (kernel decision 20). */
+    printf("build: processes %d, files %d\n", OS_HAS_PROCESSES, files);
     ok(load(&b), "load " TEST_NAME ".wasm");
     /* A pin gives programs the gpio driver, so a newer gpio call goes through it. */
     ok(hw_gpio_add_pin("led", 2U, HW_GPIO_CAN_OUTPUT, 0U) == OS_STATUS_OK, "the gpio driver is there");
@@ -112,8 +114,8 @@ int main(void)
         ok(r >= 0 && (r & 0x800) == 0, "an interface 1.8 lacks returns -WR_EUNSUPPORTED");
         ok(r >= 0 && (r & 0x1000) == 0, "a WASI call nothing answers returns ENOSYS");
         ok(r >= 0 && (r & 0x2000) == 0, "spawn above the parent's priority succeeds (or is unsupported)");
-        ok(r >= 0 && (r & 0xff) == (OS_HAS_FS ? WASI_EBADF : WASI_ENOSYS),
-           OS_HAS_FS ? "a WASI file call is answered with files" : "a WASI file call returns ENOSYS without files");
+        ok(r >= 0 && (r & 0xff) == (files ? WASI_EBADF : WASI_ENOSYS),
+           files ? "a WASI file call is answered with files" : "a WASI file call returns ENOSYS without files");
 
         child = other_task(t);
 #if OS_HAS_PROCESSES

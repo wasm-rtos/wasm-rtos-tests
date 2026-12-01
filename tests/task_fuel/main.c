@@ -57,7 +57,7 @@ int main(void)
     OsTaskHandle t2 = NULL;
     uint32_t i;
     l = fopen("task_fuel.log", "a");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load task_fuel.wasm");
     ok(os_task_get_fuel_used(NULL) == 0U, "no task, no fuel");
     if (b.d)
