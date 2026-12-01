@@ -1,5 +1,5 @@
 PASS initialize OS
-PASS register host imports
+PASS add the host's imports
 PASS load host_yield_preempt.wasm
 PASS yield outside a task is rejected
 PASS create task that yields 3 times

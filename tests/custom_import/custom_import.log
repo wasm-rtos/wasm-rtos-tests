@@ -1,5 +1,5 @@
 PASS initialize OS
-PASS register env.host_test_value
+PASS add env.host_test_value twice, and a later table with the same name
 PASS create task with custom import
 PASS task reaches DEAD
 PASS task returned normally

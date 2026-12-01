@@ -1,4 +1,5 @@
 PASS initialize OS
+PASS a file system is mounted
 PASS load abi_freeze.wasm
 PASS the gpio driver is there
 PASS program importing every 1.8 call, @1.0.0, @1.9.0 and unanswered WASI calls loads

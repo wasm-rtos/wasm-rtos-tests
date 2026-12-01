@@ -1,5 +1,5 @@
 PASS initialize OS
-PASS register env.host_publish
+PASS add env.host_publish
 PASS load task_memory_access.wasm
 PASS create task
 PASS task published its buffer and sleeps
