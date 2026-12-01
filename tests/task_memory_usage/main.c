@@ -88,6 +88,7 @@ int main(void)
 
     l = fopen("task_memory_usage.log", "w");
     ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    os_processes_add();
     ok(load(&b), "load task_memory_usage.wasm");
     if (!b.d)
         return 1;
@@ -155,7 +156,6 @@ int main(void)
 #endif
     os_task_delete(t);
 
-#if OS_HAS_PROCESSES
     /* A spawned process owns a copy of its module. */
     ok(os_task_spawn(&t, b.d, b.n, NULL, 0U, 0U, 0U) == OS_STATUS_OK && t, "spawn the module as a process");
     other = usage_of(t, "spawned, created");
@@ -164,7 +164,6 @@ int main(void)
            (other.interpreter_bytes ? other.interpreter_bytes : other.stack_bytes + other.resident_memory_bytes + other.code_bytes),
        "total includes the copy");
     os_task_delete(t);
-#endif
 
     ok(os_task_get_memory_usage(NULL, &other) == OS_STATUS_INVALID_ARGUMENT, "NULL task is rejected");
     ok(os_get_task_count() == 0U, "OS is clean");

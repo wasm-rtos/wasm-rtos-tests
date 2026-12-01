@@ -1,4 +1,6 @@
 #include "os.h"
+/* Processes are added by a call (os_processes_add): this build adds none. */
+#define PROCESSES 0
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -91,7 +93,7 @@ int main(void)
     l = fopen(TEST_NAME ".log", "a");
     ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
     /* No file system mounted: the WASI file calls answer ENOSYS (kernel decision 20). */
-    printf("build: processes %d, files %d\n", OS_HAS_PROCESSES, files);
+    printf("build: processes %d, files %d\n", PROCESSES, files);
     ok(load(&b), "load " TEST_NAME ".wasm");
     /* A pin gives programs the gpio driver, so a newer gpio call goes through it. */
     ok(hw_gpio_add_pin("led", 2U, HW_GPIO_CAN_OUTPUT, 0U) == OS_STATUS_OK, "the gpio driver is there");
@@ -118,7 +120,7 @@ int main(void)
            files ? "a WASI file call is answered with files" : "a WASI file call returns ENOSYS without files");
 
         child = other_task(t);
-#if OS_HAS_PROCESSES
+#if PROCESSES
         ok(child != NULL && os_task_get_base_priority(child) == OS_TASK_PRIORITY_NORMAL,
            "a child asked at priority 20 runs at its parent's 5");
 #else
@@ -129,7 +131,7 @@ int main(void)
         if (t)
             os_task_delete(t);
 
-#if OS_HAS_PROCESSES
+#if PROCESSES
         {
             /* The host is not a program: it starts processes at any priority. */
             static const uint8_t endless[] = {

@@ -124,6 +124,7 @@ int main(void)
 
     l = fopen("task_stack.log", "w");
     ok(os_init() == OS_STATUS_OK, "initialize OS");
+    os_processes_add();
     ok(load(&b), "load task_stack.wasm");
     if (!b.d)
         return 1;
@@ -143,14 +144,12 @@ int main(void)
        "create a module without settings");
     ok(stack_of(t) == 8192U, "it gets the 8 KiB default");
     os_task_delete(t);
-#if OS_HAS_PROCESSES
     ok(os_task_spawn(&t, b.d, b.n, NULL, 0U, 0U, 12288U) == OS_STATUS_OK && t && stack_of(t) == 12288U,
        "spawn with a 12 KiB stack");
     os_task_delete(t);
     ok(os_task_spawn(&t, b.d, b.n, NULL, 0U, 0U, 0U) == OS_STATUS_OK && t && stack_of(t) == 4096U,
        "spawn without a size uses the program's request");
     os_task_delete(t);
-#endif
 
     /* A section that is not whole records fails the load. */
     t = NULL;

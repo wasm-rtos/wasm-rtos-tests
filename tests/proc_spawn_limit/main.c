@@ -73,6 +73,7 @@ int main(void)
     uint32_t i;
     l = fopen("proc_spawn_limit.log", "a");
     ok(os_init() == OS_STATUS_OK, "initialize OS");
+    os_processes_add();
     ok(load(&b), "load proc_spawn_limit.wasm");
     if (b.d)
     {

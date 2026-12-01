@@ -54,7 +54,11 @@ int main(void)
     OsTaskHandle t = NULL;
     l = fopen("proc_disabled.log", "a");
     ok(os_init() == OS_STATUS_OK, "initialize OS");
-    ok(OS_HAS_PROCESSES == 0, "kernel is built without processes");
+    {
+        static const uint8_t empty[] = {0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00};
+        ok(os_task_spawn(&t, empty, sizeof(empty), NULL, 0U, 0U, 0U) == OS_STATUS_UNSUPPORTED && !t,
+           "without os_processes_add the host cannot spawn");
+    }
     ok(load(&b), "load proc_disabled.wasm");
     if (b.d)
     {

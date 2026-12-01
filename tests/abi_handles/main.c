@@ -86,6 +86,7 @@ int main(void)
 
     l = fopen("abi_handles.log", "w");
     ok(os_init() == OS_STATUS_OK, "initialize OS");
+    os_processes_add();
     ok(load(&b), "load abi_handles.wasm");
     if (!b.d)
         return 1;
@@ -126,7 +127,6 @@ int main(void)
     ok(result == 0, "bad names, pointers, handles and counts give their errors");
     os_task_delete(t);
 
-#if OS_HAS_PROCESSES
     t = create(&b, "app_main_wait_any");
     os_schedule();
     ok(t && os_task_get_state(t) == OS_TASK_WAITING, "wait.any blocks on a queue and a stopped timer");
@@ -141,7 +141,6 @@ int main(void)
     ok(result == 0, "wait.any reports the timer, the queue and the child, and consumes nothing");
     ok(os_get_timer_count() == 0U, "the program's timer is gone");
     os_task_delete(t);
-#endif
 
     free(b.d);
     ok(os_get_task_count() == 0U, "OS is clean");

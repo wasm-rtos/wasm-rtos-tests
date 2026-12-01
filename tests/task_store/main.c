@@ -61,6 +61,7 @@ int main(void)
 
     g_log = fopen("task_store.log", "w");
     check(size > 0U && os_init() == OS_STATUS_OK, "the program, and the kernel");
+    os_processes_add();
 
     /* Two processes of one program: one module, the engine's, charged to neither. */
     check(os_task_spawn(&a, bytes, size, NULL, 0, 0, 0) == OS_STATUS_OK &&
