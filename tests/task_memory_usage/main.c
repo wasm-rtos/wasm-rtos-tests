@@ -96,7 +96,8 @@ int main(void)
     ok(os_task_create(&t, b.d, b.n, "app_main", "small", stack_size, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
        "create a small task with an 8 KiB stack");
     created = usage_of(t, "small, created");
-    ok(created.stack_bytes >= stack_size && created.stack_bytes < stack_size + 64U, "stack is the requested size plus guard slots");
+    ok(created.stack_limit_bytes == stack_size && created.stack_bytes > 0U && created.stack_bytes <= stack_size + 64U,
+       "the stack takes what calls need, up to the requested size");
     ok(created.linear_memory_bytes >= 65536U && created.linear_memory_bytes % 65536U < 64U, "linear memory is whole 64 KiB pages plus a header");
     /* A paged memory holds only the pages the program has touched. */
     ok(created.resident_memory_bytes <= created.linear_memory_bytes, "no more of the memory is in RAM than there is");

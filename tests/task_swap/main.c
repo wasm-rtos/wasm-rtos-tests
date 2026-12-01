@@ -259,6 +259,11 @@ int main(void)
         ok(os_task_get_state(t) == OS_TASK_WAITING && os_task_is_swapped(t),
            "with no room to come back it waits, swapped out, and does not end");
         ok(os_schedule() == OS_STATUS_NO_READY_TASKS, "and takes no slices while it waits");
+        os_memory_freed();
+        ok(os_task_get_state(t) == OS_TASK_READY, "the host saying it gave RAM up wakes it");
+        for (i = 0U; i < 10U; i++)
+            os_schedule();
+        ok(os_task_get_state(t) == OS_TASK_WAITING && os_task_is_swapped(t), "still short, it tries and waits again");
         g_heap_limit = SIZE_MAX;
         other = create(&b, "app_main_sleeper");
         g_heap_limit = g_heap_used;
@@ -294,6 +299,48 @@ int main(void)
             ok(ended == 0U && back == 32U, "short at any step of coming back, it never ends and comes back once there is room");
         }
 
+        /*
+         * The same with a task left alone beside it (waiting with no deadline):
+         * short at any step, the state read back and its code included, room
+         * is made by swapping that one out, its state through a frame made as
+         * the programs' are (decision 19). Where even that finds no room the
+         * sleeper waits; it never ends, and it comes back.
+         */
+        {
+            uint32_t waited = 0U;
+            uint32_t ended = 0U;
+            uint32_t back = 0U;
+            uint32_t made_room = 0U;
+            for (i = 4U; i < 32U; i++)
+            {
+                receiver = create(&b, "app_main_receiver");
+                run_until_waiting(receiver);
+                t = create(&b, "app_main_sleeper");
+                run_until_waiting(t);
+                if (os_task_swap_out(t) == OS_STATUS_OK)
+                {
+                    uint32_t k = 0U;
+                    /* 1 to 28 KiB free: what making room takes is in bytes, not in parts of a task. */
+                    g_heap_limit = g_heap_used + 1024U * (i - 3U);
+                    os_tick(100U);
+                    for (k = 0U; k < 20U && os_task_get_state(t) != OS_TASK_DEAD; k++)
+                        os_schedule();
+                    waited += os_task_get_state(t) == OS_TASK_WAITING;
+                    made_room += os_task_is_swapped(receiver);
+                    ended += os_task_get_state(t) == OS_TASK_DEAD && os_task_get_error(t) != NULL;
+                    g_heap_limit = SIZE_MAX;
+                    os_task_delete(create(&b, "app_main_sleeper"));
+                    back += run_to_result(t) == 1;
+                }
+                os_task_delete(t);
+                os_task_delete(receiver);
+            }
+            printf("     28 limits beside a task left alone: %u waited, %u ended, %u came back, %u swapped the other out\n",
+                   waited, ended, back, made_room);
+            ok(ended == 0U && back == 28U && waited < 28U && made_room > 0U,
+               "short at any step beside a task left alone, it never ends and comes back, the other leaving RAM for it");
+        }
+
         /* Two waiting for room do not wake each other. */
         t = create(&b, "app_main_sleeper");
         other = create(&b, "app_main_sleeper");
@@ -318,26 +365,89 @@ int main(void)
         t = create(&b, "app_main_sleeper");
         run_until_waiting(t);
         ok(os_task_swap_out(t) == OS_STATUS_OK, "a sleeper swapped out beside a receiver waiting for ever");
-        g_heap_limit = g_heap_used + needs / 2U;
+        g_heap_limit = g_heap_used;
         os_tick(100U);
         for (i = 0U; i < 10U; i++)
             os_schedule();
         ok(os_task_get_state(t) == OS_TASK_WAITING && !os_task_is_swapped(receiver),
            "a task of a higher priority is not swapped out for it");
         os_task_set_priority(receiver, OS_TASK_PRIORITY_NORMAL);
-        in_ram = g_heap_limit;
+        /* Room to swap the receiver out (its state, its function's tail: about 2 KiB), not for the sleeper to come back. */
+        in_ram = g_heap_limit + 3072U;
         g_heap_limit = SIZE_MAX;
         other = create(&b, "app_main_sleeper");
         g_heap_limit = in_ram;
         os_task_delete(other);
-        ok(run_to_result(t) == 1 && os_task_is_swapped(receiver),
-           "of the same priority, the receiver leaves RAM and the sleeper comes back and ends");
+        ok(run_to_result(t) == 1, "of the same priority, room is made and the sleeper comes back and ends");
         g_heap_limit = SIZE_MAX;
         ok(os_queue_send(queue, &item) == OS_STATUS_OK && run_to_result(receiver) == 7,
            "the receiver comes back for its item");
         os_task_delete(receiver);
         os_task_delete(t);
         os_queue_delete(queue);
+    }
+
+    /*
+     * No heap for its code at its very first call: it waits there, woken by RAM given up, and runs whole (vm
+     * decision 26). Run in place (a build with UBSan) it needs no heap for code: it just runs.
+     */
+    {
+        OsTaskHandle other = NULL;
+        uint32_t i = 0U;
+        int waited = 0;
+        int woke = 0;
+        wm_code_cache_trim(0U);
+        t = create(&b, "app_main_sleeper");
+        g_heap_limit = g_heap_used;
+        for (i = 0U; i < 10U; i++)
+            os_schedule();
+        waited = os_task_get_state(t) == OS_TASK_WAITING;
+        g_heap_limit = SIZE_MAX;
+        other = create(&b, "app_main_sleeper");
+        os_task_delete(other);
+        woke = os_task_get_state(t) == OS_TASK_READY;
+        run_until_waiting(t);
+        os_tick(100U);
+        ok(run_to_result(t) == 1, "short of heap for its code at its first call, a task runs from its start and ends");
+        ok(wm_code_cache_bytes() == 0U || (waited && woke), "predecoded, it waited for the heap, woken by RAM given up");
+        os_task_delete(t);
+    }
+
+    /*
+     * Short of heap beside a task left alone, at every amount from 256 bytes to 12 KiB free: the task never waits
+     * for ever. Where it stopped is read with no heap (vm decision 28), and short of heap a running task swaps the
+     * other one out first (decision 19). Once it waited for ever at 256 to 512 and 2816 to 4096 bytes: nothing
+     * could swap out, the swap-out itself needing its function translated again.
+     */
+    {
+        uint32_t extra = 0U;
+        uint32_t stuck = 0U;
+        uint32_t wrong = 0U;
+        for (extra = 256U; extra <= 12288U; extra += 256U)
+        {
+            OsTaskHandle receiver = NULL;
+            OsValue v;
+            uint32_t i = 0U;
+            wm_code_cache_trim(0U);
+            receiver = create(&b, "app_main_receiver");
+            run_until_waiting(receiver);
+            wm_code_cache_trim(0U);
+            t = create(&b, "app_main_sleeper");
+            g_heap_limit = g_heap_used + extra;
+            for (i = 0U; i < 50U && os_task_get_state(t) != OS_TASK_DEAD; i++)
+            {
+                os_tick(10U);
+                os_schedule();
+            }
+            stuck += os_task_get_state(t) != OS_TASK_DEAD;
+            wrong += os_task_get_state(t) == OS_TASK_DEAD &&
+                     (os_task_get_return_value(t, &v) != OS_STATUS_OK || v.value.i32 != 1);
+            g_heap_limit = SIZE_MAX;
+            os_task_delete(t);
+            os_task_delete(receiver);
+        }
+        printf("     48 amounts of heap beside a task left alone: %u never ended, %u ended wrong\n", stuck, wrong);
+        ok(stuck == 0U && wrong == 0U, "short of heap at any amount, a task never waits for ever beside one that can go");
     }
 
     /* Its limit lowered below what it has: back from swap it gets its own again (its table too); the limit holds for growth. */
