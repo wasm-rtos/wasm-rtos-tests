@@ -148,6 +148,9 @@ static int32_t finish(OsTaskHandle t, const char* entry)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     static const HwCounterInfo encoder = { HW_COUNTER_QUADRATURE, 40000000U };
     static const HwCounterInfo pulses = { HW_COUNTER_PULSE, 1000000U };
     static const HwCounterInfo bad = { 3U, 0U };

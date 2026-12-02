@@ -132,6 +132,9 @@ static void run_until_waiting(OsTaskHandle t)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     /* 40 frames of RAM: one program of 2 pages (32 frames) fits in one block, not two. */
     static const OsPageStore store = { NULL, SLOTS, 40U, store_write, store_read, NULL, NULL, NULL };
     Bin b = {0};

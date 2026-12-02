@@ -141,6 +141,9 @@ static void capture(void* context, uint32_t task_id, uint32_t fd, const void* da
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     static const char expected[] =
         "hello\r\nTEMP42\r\n3.142\r\nFF\r\n-12\r\n7-x\npadded|4\r\n127\r\n255\r\n"
         "temperature 25.50\r\nno device: 2\r\nspi 0xA5 0xEDCB\r\nslept enough, presses 1\r\n"

@@ -116,6 +116,9 @@ static void dac_stop(void* context, uint32_t channel)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     static const char expected[] =
         "gpio25:in on dac=0 dac=128 dac=255 off gpio25:in gpio25:out set25=1 gpio25:in gpio25:in on dac=0 dac=64 off gpio25:in ";
     static const HwDacInfo own = { 8U, 3300U };

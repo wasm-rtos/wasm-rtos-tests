@@ -114,6 +114,9 @@ static OsImports g_env_imports = OS_IMPORTS("env", g_env);
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
     OsValue arg;

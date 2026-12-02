@@ -98,6 +98,9 @@ static void delete_task(OsTaskHandle* task)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     WasmBinary wasm = {0};
     OsQueueHandle queue = NULL;
     OsTaskHandle first_task = NULL;

@@ -425,6 +425,9 @@ static void test_invalid_period(WasmBinary* wasm)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     WasmBinary wasm = { NULL, 0U };
 
     g_log = fopen("task_delay_until_abort_wait.log", "w");

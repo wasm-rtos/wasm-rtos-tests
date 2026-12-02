@@ -90,6 +90,9 @@ static void capture_write(void* context, uint32_t task_id, uint32_t fd, const vo
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Bin b = {0};
     Capture capture = {{0}, 0U};
     OsOutputPort port = {&capture, capture_write};

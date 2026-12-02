@@ -85,6 +85,9 @@ static OsStatus create_task(
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     WasmBinary wasm = {0};
     OsMutexHandle mutex = NULL;
     OsTaskHandle low = NULL;

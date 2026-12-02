@@ -52,6 +52,9 @@ static int load(Binary* b)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Binary b = {0};
     OsTaskHandle source = NULL, restored = NULL;
     uint8_t* snapshot = NULL;

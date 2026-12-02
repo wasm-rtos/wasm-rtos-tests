@@ -92,6 +92,9 @@ static void run_until_dead(OsTaskHandle a, OsTaskHandle b)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Bin b = {0};
     Capture capture = {0};
     OsOutputPort port = {&capture, capture_write};

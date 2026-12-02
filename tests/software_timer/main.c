@@ -724,6 +724,9 @@ static void test_polled_clock_fallback(WasmBinary* wasm)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     WasmBinary wasm = {0};
 
     g_log = fopen("software_timer.log", "w");

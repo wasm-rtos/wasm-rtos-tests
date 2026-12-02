@@ -75,6 +75,9 @@ static uint32_t result_of(OsTaskHandle t)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
     uint32_t expected = 0U;

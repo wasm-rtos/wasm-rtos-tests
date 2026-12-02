@@ -113,6 +113,9 @@ static int32_t run(Bin* b, const char* entry)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Bin b = {0};
     l = fopen("driver_api.log", "a");
     ok(os_init() == OS_STATUS_OK, "initialize OS");

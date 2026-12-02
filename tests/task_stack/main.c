@@ -116,6 +116,9 @@ static OsTaskHandle recursion(Bin* b, uint32_t depth, uint32_t stack_size)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
     uint32_t tiny_peak = 0U;

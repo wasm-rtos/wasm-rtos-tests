@@ -294,6 +294,9 @@ static OsStatus sleep_and_wake(Stream* s, const uint8_t* tar, uint32_t tar_size,
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     static uint8_t tar[64 * 1024];
     static uint8_t changed_tar[8 * 1024];
     static const char data[] = "Every byte of this file is read five at a time, with a sleep between reads.\n";

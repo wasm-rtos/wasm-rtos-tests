@@ -158,6 +158,9 @@ static int oled_ones(void)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Bin b = {0};
     HwDisplayPort port = { NULL, fake_write, fake_fill, fake_flush, fake_brightness };
     HwDisplayPort no_write = { NULL, NULL, NULL, NULL, NULL };

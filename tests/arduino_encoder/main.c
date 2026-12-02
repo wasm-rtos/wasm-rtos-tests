@@ -105,6 +105,9 @@ static void capture(void* context, uint32_t task_id, uint32_t fd, const void* da
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     static const char expected[] =
         "position 0\r\nposition 4\r\nposition 8\r\n100\r\nposition 104\r\nposition 108\r\nreset 108\r\n0\r\n";
     static const HwCounterInfo encoder = { HW_COUNTER_QUADRATURE, 0U };

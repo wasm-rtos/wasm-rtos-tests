@@ -76,6 +76,9 @@ static OsTaskHandle create_with_priority(Bin* b, const char* entry, const char* 
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Bin b = {0};
     OsTaskHandle low = NULL;
     OsTaskHandle high = NULL;

@@ -417,6 +417,9 @@ static void put_devices(void)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Bin b = {0};
     HwOneWirePort port = { NULL, ow_transaction, ow_triplet, ow_finish };
     HwOneWirePort bits_only = { NULL, ow_transaction, NULL, ow_finish };

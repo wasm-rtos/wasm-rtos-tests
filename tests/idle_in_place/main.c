@@ -83,6 +83,9 @@ static size_t run(const Binary* binary, uint32_t priority, uint32_t raise_at, ui
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Binary binary = {0};
     uint32_t code, slices, normal_slices = 0;
     size_t normal, idle, raised;
