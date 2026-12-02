@@ -138,6 +138,9 @@ static uint32_t scenario(uint32_t ram_frames, uint32_t quiet_ms, uint32_t* out_a
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     uint32_t cold, warm, spare, ahead_cold, ahead_warm, ahead_spare;
     int32_t want, got_cold, got_warm, got_spare;
 

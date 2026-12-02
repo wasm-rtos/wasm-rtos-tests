@@ -110,6 +110,9 @@ static int32_t run_once(Mem* slow, uint32_t* slow_writes)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     static Mem slow;
     static OsPageStore slow_store, packed_store;
     static uint32_t region[(256U * 1024U) / 4U];

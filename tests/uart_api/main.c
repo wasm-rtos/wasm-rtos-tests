@@ -129,6 +129,9 @@ static int32_t finish(OsTaskHandle t, const char* entry)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     static const uint8_t reply[] = "$PMTK001,220,3*30\r\n";
     Bin b = {0};
     HwUartPort port = { NULL, uart_configure, uart_write, uart_close };

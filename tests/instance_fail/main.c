@@ -53,6 +53,9 @@ static const uint8_t g_module[] = {
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     g_log = fopen("instance_fail.log", "w");
     if (!g_log)
         return 1;

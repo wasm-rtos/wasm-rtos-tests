@@ -163,6 +163,9 @@ static int frame_is(uint32_t index, uint32_t pin, const uint8_t* bytes, uint32_t
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     static const char expected[] = "FB0000\r\nFF000000\r\n3\r\n51\r\n18\r\n1\r\nFF0000\r\nFF00\r\n80\r\nFFFFFF\r\n"
                                    "42\r\n2AFF0700\r\n255\r\n1\r\n";
     static const uint32_t fast[4] = { 400U, 850U, 800U, 450U };

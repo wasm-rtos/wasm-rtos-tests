@@ -512,6 +512,9 @@ static void run_to_end(void)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Stream s = {0};
     Hardware before;
     HwGpioWake wake[4];

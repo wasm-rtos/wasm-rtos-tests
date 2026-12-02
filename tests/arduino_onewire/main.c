@@ -329,6 +329,9 @@ static void capture(void* context, uint32_t task_id, uint32_t fd, const void* da
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     static const char expected[] =
         "100700000000007E ok\r\n2802000000000070 ok\r\n2801000000000029 ok\r\n2803000000000047 ok\r\n"
         "devices 4\r\nfirst sensor 2802000000000070\r\nalarm 2802000000000070\r\n"

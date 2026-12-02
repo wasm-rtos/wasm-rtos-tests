@@ -219,6 +219,9 @@ static int32_t expected(void)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     l = fopen("page_stores.log", "w");
     ok(load(&g_bin), "load page_stores.wasm");
     if (!g_bin.d)

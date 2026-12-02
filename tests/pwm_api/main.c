@@ -157,6 +157,9 @@ static int32_t finish(OsTaskHandle t, const char* entry)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Bin b = {0};
     HwGpioPort gpio = { NULL, gpio_configure, gpio_write, gpio_read };
     HwPwmPort pwm = { NULL, pwm_start, pwm_set_duty, pwm_set_frequency, pwm_stop };

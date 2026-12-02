@@ -55,6 +55,9 @@ static uint32_t interpreter_bytes(OsTaskHandle task) { return usage_of(task).int
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     uint32_t size = 0;
     uint8_t* bytes = load(&size);
     OsTaskHandle a = NULL, b = NULL, own = NULL, limited = NULL, free_one = NULL;

@@ -95,6 +95,9 @@ static int32_t finish(OsTaskHandle t, const char* entry)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
     HwInputInfo buttons = { HW_INPUT_BUTTONS, 0U, 0U, 0U, 600U, 0U, 0U };

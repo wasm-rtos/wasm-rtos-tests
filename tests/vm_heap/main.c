@@ -58,6 +58,9 @@ static int load(Binary* binary)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Binary binary = {0};
     OsTaskHandle task = NULL;
     WmHeap* heap = wm_heap_new(g_arena, sizeof(g_arena));

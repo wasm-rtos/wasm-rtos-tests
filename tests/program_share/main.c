@@ -253,6 +253,9 @@ static int32_t expected_result(void)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Bin loaded = {0};
     Bin a = {0};
     uint8_t* changed = NULL;

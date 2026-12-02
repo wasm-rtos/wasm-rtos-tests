@@ -67,6 +67,9 @@ static int schedule_until_dead(OsTaskHandle task)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     static const char* entries[] = {"app_main_i32", "app_main_i64", "app_main_f32", "app_main_f64"};
     static const OsValueType types[] = {OS_VALUE_TYPE_I32, OS_VALUE_TYPE_I64, OS_VALUE_TYPE_F32, OS_VALUE_TYPE_F64};
     WasmBinary wasm = {0};

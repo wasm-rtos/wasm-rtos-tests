@@ -236,6 +236,9 @@ static uint32_t result_of(OsTaskHandle t)
 
 int main(void)
 {
+    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
+    wm_fast_add();
+    wm_paging_add();
     Bin b = {0};
     OsPageStore store = {NULL, SLOTS, RAM_FRAMES, store_write, store_read};
     OsPageStats stats;
