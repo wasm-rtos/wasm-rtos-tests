@@ -1,4 +1,5 @@
 #include "os.h"
+#include "os_internal.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -212,6 +213,46 @@ int main(void)
                os_code_store_get_stats(&store, &stats) == OS_STATUS_OK && stats.images == 0U && stats.used == 0U,
            "added again full, it is erased");
     os_shutdown();
+
+    /*
+     * A module the kernel did not load (a loader's library, a host's own): the engine tells of it all the same
+     * (wasm-rtos-vm decision 31). (module (func (export "f") (result i32) i32.const 7))
+     */
+    {
+        static const uint8_t lone[] = {0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x05, 0x01, 0x60, 0x00,
+                                       0x01, 0x7f, 0x03, 0x02, 0x01, 0x00, 0x07, 0x05, 0x01, 0x01, 0x66, 0x00, 0x00,
+                                       0x0a, 0x06, 0x01, 0x04, 0x00, 0x41, 0x07, 0x0b};
+        WmStore* wm_store;
+        WmRuntime* runtime;
+        WmModule* module = NULL;
+        WmInstance* instance = NULL;
+        free(flash.words);
+        flash_make(&flash, &store, 64U * 1024U);
+        expect(os_init() == OS_STATUS_OK && os_code_store_add(&store, 1U) == OS_STATUS_OK, "initialize OS with a store, no tasks");
+        wm_store = wm_store_new(NULL);
+        runtime = wm_runtime_new(wm_store, 4096U, 16U);
+        expect(wm_module_load(&module, NULL, lone, sizeof(lone)) == NULL, "a module loaded by the host itself");
+        wm_module_free(module);
+        expect(os_code_store_write_pending() == OS_STATUS_NO_READY_TASKS, "freed before its first instance: forgotten");
+        expect(wm_module_load(&module, NULL, lone, sizeof(lone)) == NULL &&
+                   os_code_store_write_pending() == OS_STATUS_NO_READY_TASKS,
+               "loaded again: no image yet before its first instance");
+        expect(wm_instance_new(&instance, wm_store, module, runtime, NULL, NULL) == NULL &&
+                   os_code_store_write_pending() == OS_STATUS_OK && os_code_store_get_stats(&store, &stats) == OS_STATUS_OK &&
+                   stats.images == 1U && stats.mapped == 1U,
+               "with an instance, its image is written and mapped");
+        expect(os_code_store_write_pending() == OS_STATUS_NO_READY_TASKS, "and it wants none more");
+        wm_instance_free(instance);
+        wm_module_free(module);
+        expect(wm_module_load(&module, NULL, lone, sizeof(lone)) == NULL &&
+                   os_code_store_get_stats(&store, &stats) == OS_STATUS_OK && stats.mapped == 2U &&
+                   os_code_store_write_pending() == OS_STATUS_NO_READY_TASKS,
+               "loaded anew, it maps the image it has");
+        wm_module_free(module);
+        wm_runtime_free(runtime);
+        wm_store_free(wm_store);
+        os_shutdown();
+    }
 
     free(flash.words);
     free(fast.words);
