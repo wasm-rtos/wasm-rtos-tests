@@ -22,4 +22,11 @@ PASS initialize OS with a store of one sector
 PASS add it
 PASS the image fills it
 PASS added again full, it is erased
+PASS initialize OS with a store, no tasks
+PASS a module loaded by the host itself
+PASS freed before its first instance: forgotten
+PASS loaded again: no image yet before its first instance
+PASS with an instance, its image is written and mapped
+PASS and it wants none more
+PASS loaded anew, it maps the image it has
 ok
