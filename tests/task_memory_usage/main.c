@@ -102,7 +102,7 @@ int main(void)
     ok(created.linear_memory_bytes >= 65536U && created.linear_memory_bytes % 65536U < 64U, "linear memory is whole 64 KiB pages plus a header");
     /* A paged memory holds only the pages the program has touched. */
     ok(created.resident_memory_bytes <= created.linear_memory_bytes, "no more of the memory is in RAM than there is");
-#if OS_HAS_MEMORY_ACCOUNTING
+#if WM_STORE_BYTES
     ok(created.interpreter_bytes >= created.stack_bytes + created.resident_memory_bytes + created.code_bytes,
        "interpreter total includes stack, memory in RAM and code");
 #else
@@ -110,7 +110,7 @@ int main(void)
 #endif
     ok(created.image_bytes == 0U, "host-owned module bytes are not counted");
     ok(created.kernel_bytes > 0U, "task control block is counted");
-#if OS_HAS_MEMORY_ACCOUNTING
+#if WM_STORE_BYTES
     ok(created.total_bytes == created.interpreter_bytes + created.kernel_bytes, "total adds the parts");
 #else
     ok(created.total_bytes == created.stack_bytes + created.resident_memory_bytes + created.code_bytes + created.kernel_bytes,
@@ -130,7 +130,7 @@ int main(void)
     finished = usage_of(t, "small, finished");
     ok(finished.interpreter_bytes == 0U && finished.stack_bytes == 0U && finished.linear_memory_bytes == 0U &&
        finished.resident_memory_bytes == 0U && finished.code_bytes == 0U, "a dead task holds no interpreter memory");
-#if OS_HAS_MEMORY_ACCOUNTING
+#if WM_STORE_BYTES
     ok(finished.interpreter_peak_bytes >= created.interpreter_bytes, "its peak is still reported");
 #endif
     ok(finished.total_bytes == finished.kernel_bytes, "only the control block remains until delete");
@@ -149,7 +149,7 @@ int main(void)
        "linear memory grew by one page plus at most the spare room");
     /* Predecoded code is made at a function's first call, not at load. */
     ok(after_grow.code_bytes > 0U, "the code that ran is decoded");
-#if OS_HAS_MEMORY_ACCOUNTING
+#if WM_STORE_BYTES
     ok(after_grow.interpreter_bytes >= before_grow.interpreter_bytes +
            (after_grow.resident_memory_bytes - before_grow.resident_memory_bytes),
        "the interpreter total grew with the memory in RAM");
