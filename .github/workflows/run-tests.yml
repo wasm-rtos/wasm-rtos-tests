@@ -46,7 +46,7 @@ jobs:
           git submodule update --init libraries
           git submodule status --recursive
 
-          test -f wasm-rtos/os.c
+          test -f wasm-rtos/source/os.c
           test -f wasm-rtos/vm/include/wm.h
           test -f libraries/arduino/build.sh
 
