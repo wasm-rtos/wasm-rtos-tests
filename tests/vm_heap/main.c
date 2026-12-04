@@ -1,6 +1,6 @@
-#include "os.h"
-#include "vm/include/wm.h"
-#include "vm/include/wm_heap.h"
+#include "wasm-rtos/os.h"
+#include "wm.h"
+#include "wm_heap.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

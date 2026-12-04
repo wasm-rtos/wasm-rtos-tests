@@ -1,5 +1,5 @@
-#include "os.h"
-#include "fs.h"
+#include "wasm-rtos/os.h"
+#include "wasm-rtos/fs.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

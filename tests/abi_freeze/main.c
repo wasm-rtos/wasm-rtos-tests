@@ -1,7 +1,7 @@
-#include "os.h"
+#include "wasm-rtos/os.h"
 /* Processes are added by a call (os_processes_add). */
 #define PROCESSES 1
-#include "fs.h"
+#include "wasm-rtos/fs.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

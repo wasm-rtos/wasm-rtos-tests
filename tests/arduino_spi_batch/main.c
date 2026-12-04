@@ -5,7 +5,7 @@
  * each transaction: its bytes and the DC pin's level; its device inverts
  * the bytes it receives.
  */
-#include "os.h"
+#include "wasm-rtos/os.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,5 +1,5 @@
-#include "os.h"
-#include "vm/include/wm.h"
+#include "wasm-rtos/os.h"
+#include "wm.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

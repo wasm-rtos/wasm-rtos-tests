@@ -1,4 +1,4 @@
-#include "os.h"
+#include "wasm-rtos/os.h"
 /* Processes are added by a call (os_processes_add): this build adds none. */
 #define PROCESSES 0
 #include <stdint.h>

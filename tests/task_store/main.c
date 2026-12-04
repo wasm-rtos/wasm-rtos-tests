@@ -4,7 +4,7 @@
  * first; a task held to a limit of its linear memory and tables is refused
  * memory.grow past it, alone, while another task grows freely.
  */
-#include "os.h"
+#include "wasm-rtos/os.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

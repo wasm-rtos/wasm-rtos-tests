@@ -4,7 +4,7 @@
  * timed, and where it stopped is a sample of the program's function; a
  * report gives both and the counts begin again.
  */
-#include "os.h"
+#include "wasm-rtos/os.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

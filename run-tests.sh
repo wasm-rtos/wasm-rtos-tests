@@ -24,7 +24,7 @@ if [ -z "${WASI_TARGET:-}" ]; then
     fi
     rm -rf "$probe_dir"
 fi
-wasi_flags=(--target="$WASI_TARGET" ${wasi_sysroot_flags[@]+"${wasi_sysroot_flags[@]}"} -Iwasm-rtos/include -Ilibraries/devices)
+wasi_flags=(--target="$WASI_TARGET" ${wasi_sysroot_flags[@]+"${wasi_sysroot_flags[@]}"} -Iwasm-rtos/program -Ilibraries/devices)
 echo "WASI target: $WASI_TARGET"
 failed=0
 found=0
@@ -115,7 +115,7 @@ for dir in tests/*; do
             export_flags+=("-Wl,--export=$export_name")
         done
 
-        if ! "$WASM_CC" --target=wasm32 -nostdlib -Iwasm-rtos/include -Ilibraries/devices -Wl,--no-entry -O0 "${export_flags[@]}" ${guest_flags[@]+"${guest_flags[@]}"} -o "$wasm" "$source" >"$build_log" 2>&1; then
+        if ! "$WASM_CC" --target=wasm32 -nostdlib -Iwasm-rtos/program -Ilibraries/devices -Wl,--no-entry -O0 "${export_flags[@]}" ${guest_flags[@]+"${guest_flags[@]}"} -o "$wasm" "$source" >"$build_log" 2>&1; then
             { echo "FAIL building $wasm"; cat "$build_log"; } | tee "$log"
             failed=1
             continue
@@ -139,8 +139,8 @@ for dir in tests/*; do
     fi
 
     if ! "$CC_BIN" ${sanitize_flags[@]+"${sanitize_flags[@]}"} -std=c11 -Wall -Wextra -D_GNU_SOURCE -D_POSIX_C_SOURCE=200809L ${native_flags[@]+"${native_flags[@]}"} \
-        -Iwasm-rtos -Iwasm-rtos/vm/include \
-        "$main" wasm-rtos/*.c wasm-rtos/hw/*.c wasm-rtos/vm/source/*.c \
+        -Iwasm-rtos/include -Iwasm-rtos/hw/include -Iwasm-rtos/vm/include -Iwasm-rtos/source \
+        "$main" wasm-rtos/source/*.c wasm-rtos/hw/source/*.c wasm-rtos/vm/source/*.c \
         -lm -o "$runner" >>"$build_log" 2>&1; then
         { echo "FAIL building $runner"; cat "$build_log"; } | tee "$log"
         failed=1
