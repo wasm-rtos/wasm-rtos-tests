@@ -1,5 +1,5 @@
-#include "os.h"
-#include "hw/hw_driver.h"
+#include "wasm-rtos/os.h"
+#include "hw_driver.h"
 
 #include <stdint.h>
 #include <stdio.h>

@@ -1,6 +1,6 @@
-#include "os.h"
+#include "wasm-rtos/os.h"
 #include "os_internal.h"
-#include "fs.h"
+#include "wasm-rtos/fs.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

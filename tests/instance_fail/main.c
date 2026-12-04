@@ -2,7 +2,7 @@
 /* mstats() and its types beside the runner's _POSIX_C_SOURCE. */
 #define _DARWIN_C_SOURCE
 #endif
-#include "os.h"
+#include "wasm-rtos/os.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>

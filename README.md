@@ -52,7 +52,7 @@ For every directory under `tests/`, the script:
 
 1. verifies that `main.c` and `<test_name>.c` (or `.ino`) exist;
 2. compiles `<test_name>.c` into `<test_name>.wasm`, with the kernel's guest
-   header `wasm-rtos/include/wasm-rtos.h` on the include path;
+   header `wasm-rtos/program/wasm-rtos.h` on the include path;
 3. compiles the directory's standalone `main.c` into a temporary native runner;
 4. executes the runner from inside the test directory;
 5. leaves `<test_name>.log` in that directory;

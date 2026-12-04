@@ -1,4 +1,4 @@
-#include "os.h"
+#include "wasm-rtos/os.h"
 
 #include <stdarg.h>
 #include <stdint.h>
