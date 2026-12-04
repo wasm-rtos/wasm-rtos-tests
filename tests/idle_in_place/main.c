@@ -1,5 +1,5 @@
 #include "os.h"
-#include "vm/source/wm.h"
+#include "vm/include/wm.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

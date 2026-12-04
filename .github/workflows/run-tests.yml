@@ -47,7 +47,7 @@ jobs:
           git submodule status --recursive
 
           test -f wasm-rtos/os.c
-          test -f wasm-rtos/vm/source/wm.h
+          test -f wasm-rtos/vm/include/wm.h
           test -f libraries/arduino/build.sh
 
           echo "wasm-rtos commit: $(git -C wasm-rtos rev-parse HEAD)"

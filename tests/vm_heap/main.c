@@ -1,6 +1,6 @@
 #include "os.h"
-#include "vm/source/wm.h"
-#include "vm/source/wm_heap.h"
+#include "vm/include/wm.h"
+#include "vm/include/wm_heap.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
