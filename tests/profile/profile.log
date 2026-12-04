@@ -1,0 +1,11 @@
+PASS initialize OS
+PASS a profile needs its clock and tables
+PASS the profile is added before the program
+PASS the program is created
+PASS it runs to its end
+PASS slices timed, the import's function kept
+PASS the report begins with the period and the programs' time
+PASS WASI's sched_yield, named by its import, called 25 times
+PASS the samples name the program's function spin, after it ended
+PASS after a report the counts begin again: none since
+all passed

@@ -1,0 +1,8 @@
+PASS a board with DC on gpio4, CS on gpio5 and spi0
+PASS start the sketch
+PASS the sketch ends with 0
+PASS 1504 single bytes went in 4 transactions
+PASS the command alone, sent before DC went high
+PASS the data in batches of at most 512, with DC high, the last sent when a reply was read
+PASS the reply read at once and the one read later are the device's
+all passed
