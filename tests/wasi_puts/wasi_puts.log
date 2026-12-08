@@ -1,6 +1,6 @@
 PASS load wasi_puts.wasm
 PASS initialize OS without WASI
-PASS without os_wasi added, a WASI program does not load
+PASS without os_wasi listed, a WASI program does not load
 PASS initialize OS with WASI
 PASS create WASI task
 PASS schedule WASI task
