@@ -9,6 +9,7 @@ PASS A to priority 9 while it runs
 PASS new frames go to A now
 PASS the program ends with its result
 PASS its slots are free again
+PASS two stores listed: the first turns paging on
 PASS A and B, both priority 0, take a frame each in turn
 PASS and the program's memory is whole
 PASS swap one program out

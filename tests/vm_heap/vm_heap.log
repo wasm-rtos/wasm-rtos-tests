@@ -1,5 +1,5 @@
-PASS make the interpreter's heap
 PASS initialize OS over the heap
+PASS the interpreter's heap made
 PASS load vm_heap.wasm
 PASS create task
 PASS task ends
