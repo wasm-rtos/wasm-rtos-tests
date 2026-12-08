@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -137,22 +138,22 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     return result;
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     static const HwDacInfo own = { 8U, 3300U };
     static const HwDacInfo chip = { 12U, 2500U };
     static const HwDacInfo bad = { 0U, 3300U };
     Bin b = {0};
-    HwGpioPort gpio = { NULL, gpio_configure, gpio_write, gpio_read };
-    HwDacPort port = { NULL, dac_start, dac_write, dac_stop };
-    HwDacPort empty = { NULL, dac_start, NULL, dac_stop };
+    HwGpioPort gpio = { &hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read };
+    HwDacPort port = { &hw_dac_port, NULL, dac_start, dac_write, dac_stop };
+    HwDacPort empty = { &hw_dac_port, NULL, dac_start, NULL, dac_stop };
     OsTaskHandle t = NULL;
 
     l = fopen("dac_api.log", "w");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load dac_api.wasm");
     if (!b.d)
         return 1;

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
 
 typedef struct
 {
@@ -66,16 +67,15 @@ static void delete_all_tasks(void)
             os_task_delete(os_task_find_by_id(id));
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
     uint32_t i;
     l = fopen("proc_spawn_limit.log", "a");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     os_processes_add();
     ok(load(&b), "load proc_spawn_limit.wasm");
     if (b.d)

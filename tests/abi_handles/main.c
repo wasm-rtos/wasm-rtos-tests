@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
 
 typedef struct
 {
@@ -74,11 +75,10 @@ static void report(const char* entry, int32_t result)
         printf("     %s returned %d\n", entry, (int)result);
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
     OsTaskHandle consumer = NULL;
@@ -88,7 +88,7 @@ int main(void)
     int32_t result;
 
     l = fopen("abi_handles.log", "w");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     os_processes_add();
     ok(load(&b), "load abi_handles.wasm");
     if (!b.d)

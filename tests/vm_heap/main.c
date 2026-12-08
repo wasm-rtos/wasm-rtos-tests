@@ -7,7 +7,7 @@
 
 /*
  * The kernel over the interpreter's own heap (vm decision 20): with
- * wm_heap_use before os_init, predecoded records come from that heap, and
+ * the heap part first in os_init's list, predecoded records come from that heap, and
  * when the task is gone and the code cache trimmed, the heap is whole again.
  * With the kernel's allocations from the same heap (as a port gives it),
  * everything comes back in one piece.
@@ -56,23 +56,25 @@ static int load(Binary* binary)
     return 1;
 }
 
+static const WmHeapPart g_heap_part = {&wm_heap, g_arena, sizeof(g_arena)};
+static const WmPart* const g_parts[] = {&g_heap_part.part, &wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Binary binary = {0};
     OsTaskHandle task = NULL;
-    WmHeap* heap = wm_heap_new(g_arena, sizeof(g_arena));
-    WmHeapStats before, during = {0}, after, now;
+    WmHeap* heap;
+    WmHeapStats before = {0}, during = {0}, after, now;
     uint32_t i;
     size_t code_during = 0U;
 
     log_file = fopen("vm_heap.log", "w");
-    expect(heap != NULL, "make the interpreter's heap");
-    wm_heap_use(heap);
-    wm_heap_stats(heap, &before);
-    expect(os_init() == OS_STATUS_OK, "initialize OS over the heap");
+    /* A new heap has nothing given out: before is all zeros. */
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS over the heap");
+    heap = wm_heap_current();
+    expect(heap != NULL, "the interpreter's heap made");
+    if (!heap)
+        return 1;
     expect(load(&binary), "load vm_heap.wasm");
     if (binary.data)
     {
@@ -112,7 +114,6 @@ int main(void)
     expect(wm_heap_check(heap), "heap checks after shutdown");
     expect(after.used == before.used, "everything back to the heap");
     expect(after.largest == after.free, "free memory in one piece");
-    wm_heap_use(NULL);
     if (log_file)
         fclose(log_file);
     return failures ? 1 : 0;

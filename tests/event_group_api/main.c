@@ -79,11 +79,10 @@ static OsStatus create_task(
     );
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     WasmBinary wasm = {0};
     OsEventGroupHandle event_group = NULL;
     OsTaskHandle waiter = NULL;
@@ -96,7 +95,7 @@ int main(void)
         return 1;
     }
 
-    expect(os_init() == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     expect(load_wasm(&wasm), "load event group test module");
     expect(os_event_group_create(&event_group) == OS_STATUS_OK &&
                event_group != NULL,

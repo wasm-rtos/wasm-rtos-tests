@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
 
 /*
  * A page store: programs' memory is paged, at most 8 frames (32 KiB) stay
@@ -234,13 +235,12 @@ static uint32_t result_of(OsTaskHandle t)
     return os_task_get_return_value(t, &v) == OS_STATUS_OK ? (uint32_t)v.value.i32 : 0xDEADBEEFU;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
-    OsPageStore store = {NULL, SLOTS, RAM_FRAMES, store_write, store_read};
+    OsPageStore store = {&os_page_store, 0U, NULL, SLOTS, RAM_FRAMES, store_write, store_read};
     OsPageStats stats;
     OsTaskMemoryUsage usage;
     OsTaskHandle t = NULL;
@@ -248,7 +248,7 @@ int main(void)
     OsQueueHandle queue = NULL;
     uint8_t item[16];
     l = fopen("page_store.log", "a");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load page_store.wasm");
     if (!b.d)
         return 1;
@@ -327,11 +327,11 @@ int main(void)
 
     /* The same store reading in the background: a program waits for its frames, the others run. */
     {
-        OsPageStore background = {NULL, SLOTS, RAM_FRAMES, store_write, store_read, store_read_start, store_finish};
+        OsPageStore background = {&os_page_store, 0U, NULL, SLOTS, RAM_FRAMES, store_write, store_read, store_read_start, store_finish};
         uint32_t spin_runs_while_waiting = 0U;
         int predecoded = 0;
         uint32_t i;
-        ok(os_init() == OS_STATUS_OK && os_page_store_set(&background) == OS_STATUS_OK,
+        ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK && os_page_store_set(&background) == OS_STATUS_OK,
            "install a page store that reads in the background");
         ok(create(&t, &b, "app_main_big", 4U, 1U) == OS_STATUS_OK && create(&u, &b, "app_main_spin", 20000000U, 1U) == OS_STATUS_OK,
            "create a program with stored frames and one that only counts");
@@ -380,12 +380,12 @@ int main(void)
 
     /* A store that also writes in the background: dirty frames leave RAM when their writes end. */
     {
-        OsPageStore both = {NULL, SLOTS, RAM_FRAMES, store_write, store_read, store_read_start, store_finish,
+        OsPageStore both = {&os_page_store, 0U, NULL, SLOTS, RAM_FRAMES, store_write, store_read, store_read_start, store_finish,
                             store_write_start};
         uint32_t most = 0U;
         uint32_t i;
         g_background_writes = 0U;
-        ok(os_init() == OS_STATUS_OK && os_page_store_set(&both) == OS_STATUS_OK,
+        ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK && os_page_store_set(&both) == OS_STATUS_OK,
            "install a page store that reads and writes in the background");
         ok(create(&t, &b, "app_main_big", 4U, 1U) == OS_STATUS_OK && create(&u, &b, "app_main_spin", 20000000U, 1U) == OS_STATUS_OK,
            "create the two programs again");

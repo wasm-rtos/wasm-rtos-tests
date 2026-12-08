@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -146,24 +147,23 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     return result;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     static const HwCounterInfo encoder = { HW_COUNTER_QUADRATURE, 40000000U };
     static const HwCounterInfo pulses = { HW_COUNTER_PULSE, 1000000U };
     static const HwCounterInfo bad = { 3U, 0U };
     Bin b = {0};
-    HwCounterPort port = { NULL, fake_start, fake_read, fake_write, fake_watch, fake_stop };
-    HwCounterPort polled = { NULL, fake_start, fake_read, fake_write, NULL, fake_stop };
-    HwCounterPort empty = { NULL, fake_start, fake_read, NULL, NULL, fake_stop };
+    HwCounterPort port = { &hw_counter_port, NULL, fake_start, fake_read, fake_write, fake_watch, fake_stop };
+    HwCounterPort polled = { &hw_counter_port, NULL, fake_start, fake_read, fake_write, NULL, fake_stop };
+    HwCounterPort empty = { &hw_counter_port, NULL, fake_start, fake_read, NULL, NULL, fake_stop };
     OsTaskHandle t = NULL;
     uint32_t started;
     uint32_t i;
 
     l = fopen("counter_api.log", "w");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load counter_api.wasm");
     if (!b.d)
         return 1;

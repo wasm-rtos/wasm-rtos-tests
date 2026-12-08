@@ -10,6 +10,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 static FILE* g_log;
 static int g_failures;
@@ -100,21 +102,21 @@ static uint8_t* load(const char* path, uint32_t* size)
     return bytes;
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
-    HwGpioPort gpio = {NULL, gpio_configure, gpio_write, gpio_read};
-    HwSpiPort spi = {NULL, spi_transaction};
-    OsOutputPort output = {NULL, capture};
+    HwGpioPort gpio = {&hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read};
+    HwSpiPort spi = {&hw_spi_port, NULL, spi_transaction};
+    OsOutputPort output = {&os_output_port, NULL, capture};
     OsTaskHandle task = NULL;
     uint32_t size = 0U;
     uint8_t* bytes = NULL;
 
-    wm_fast_add();
-    wm_paging_add();
     g_log = fopen("arduino_spi_batch.log", "w");
     if (!g_log)
         return 1;
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK && hw_gpio_port_set(&gpio) == OS_STATUS_OK &&
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK && hw_gpio_port_set(&gpio) == OS_STATUS_OK &&
            hw_gpio_add_pin("gpio4", 4U, HW_GPIO_CAN_ALL, 0U) == OS_STATUS_OK &&
            hw_gpio_add_pin("gpio5", 5U, HW_GPIO_CAN_ALL, 0U) == OS_STATUS_OK && hw_spi_port_set(&spi) == OS_STATUS_OK &&
            hw_spi_add_bus("spi0", 0U, 20000000U) == OS_STATUS_OK && os_output_port_set(&output) == OS_STATUS_OK,

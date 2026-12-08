@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -93,11 +94,10 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     return result;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
     HwInputInfo buttons = { HW_INPUT_BUTTONS, 0U, 0U, 0U, 600U, 0U, 0U };
@@ -108,7 +108,7 @@ int main(void)
     uint32_t i;
 
     l = fopen("input_api.log", "w");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load input_api.wasm");
     if (!b.d)
         return 1;

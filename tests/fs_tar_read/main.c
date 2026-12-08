@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
 
 typedef struct
 {
@@ -119,16 +120,16 @@ static uint32_t run_program(Bin* b, const char* name)
 static uint8_t main_image[8192];
 static uint8_t extra_image[4096];
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     OsFsTar main_tar;
     OsFsTar extra_tar;
     l = fopen("fs_tar_read.log", "a");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(os_fs_tar_init(&main_tar, main_image, build_main_image(main_image)) == OS_STATUS_OK, "main image is valid");
     ok(os_fs_tar_init(&extra_tar, extra_image, build_extra_image(extra_image)) == OS_STATUS_OK, "extra image is valid");
     ok(os_fs_mount("/", &os_fs_tar_driver, &main_tar) == OS_STATUS_OK, "mount main image at /");

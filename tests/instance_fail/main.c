@@ -51,16 +51,15 @@ static const uint8_t g_module[] = {
     0x0B, 0x09, 0x01, 0x00, 0x41, 0x80, 0x80, 0x04, 0x0B, 0x01, 0x2A,
 };
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     g_log = fopen("instance_fail.log", "w");
     if (!g_log)
         return 1;
     size_t before = 0U;
-    expect(os_init() == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     /* One creation first, so what the kernel keeps once (tables, caches) is there before measuring. */
     for (int i = 0; i < 4; ++i)
     {

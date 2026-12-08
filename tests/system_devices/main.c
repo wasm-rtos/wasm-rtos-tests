@@ -3,6 +3,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
 
 /*
  * Programs that hold every kind of device are saved, the hardware loses
@@ -290,17 +293,17 @@ static OsStatus display_brightness(void* c, uint32_t display, uint8_t level)
     return OS_STATUS_OK;
 }
 
-static const HwGpioPort g_gpio_port = { NULL, gpio_configure, gpio_write, gpio_read };
-static const HwPwmPort g_pwm_port = { NULL, pwm_start, pwm_duty, pwm_frequency, pwm_stop };
-static const HwDacPort g_dac_port = { NULL, dac_start, dac_write, dac_stop };
-static const HwAdcPort g_adc_port = { NULL, adc_read, NULL };
-static const HwCounterPort g_counter_port = { NULL, counter_start, counter_read, counter_write, NULL, counter_stop };
-static const HwPulsePort g_pulse_port = { NULL, pulse_configure, pulse_send, NULL, NULL, pulse_finish, pulse_release, 125U };
-static const HwUartPort g_uart_port = { NULL, uart_configure, uart_write, NULL };
-static const HwI2cPort g_i2c_port = { NULL, i2c_transaction, NULL };
-static const HwSpiPort g_spi_port = { NULL, spi_transaction, NULL };
-static const HwOneWirePort g_onewire_port = { NULL, onewire_transaction, NULL, NULL };
-static const HwDisplayPort g_display_port = { NULL, display_write, NULL, NULL, display_brightness };
+static const HwGpioPort g_gpio_port = { &hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read };
+static const HwPwmPort g_pwm_port = { &hw_pwm_port, NULL, pwm_start, pwm_duty, pwm_frequency, pwm_stop };
+static const HwDacPort g_dac_port = { &hw_dac_port, NULL, dac_start, dac_write, dac_stop };
+static const HwAdcPort g_adc_port = { &hw_adc_port, NULL, adc_read, NULL };
+static const HwCounterPort g_counter_port = { &hw_counter_port, NULL, counter_start, counter_read, counter_write, NULL, counter_stop };
+static const HwPulsePort g_pulse_port = { &hw_pulse_port, NULL, pulse_configure, pulse_send, NULL, NULL, pulse_finish, pulse_release, 125U };
+static const HwUartPort g_uart_port = { &hw_uart_port, NULL, uart_configure, uart_write, NULL };
+static const HwI2cPort g_i2c_port = { &hw_i2c_port, NULL, i2c_transaction, NULL };
+static const HwSpiPort g_spi_port = { &hw_spi_port, NULL, spi_transaction, NULL };
+static const HwOneWirePort g_onewire_port = { &hw_onewire_port, NULL, onewire_transaction, NULL, NULL };
+static const HwDisplayPort g_display_port = { &hw_display_port, NULL, display_write, NULL, NULL, display_brightness };
 
 /* Which devices the firmware registers this time. */
 static int g_with_counter = 1;
@@ -328,9 +331,9 @@ static void boot(void)
     display.brightness = 200U;
     display.keeps_image = (uint8_t)g_display_keeps_image;
 
-    os_init();
+    os_init(g_parts, WM_COUNT(g_parts));
 
-    os_import_add(&os_wasi);
+    wm_part_attach(&os_wasi.part);
     hw_gpio_port_set(&g_gpio_port);
     if (g_reordered)
     {
@@ -512,9 +515,6 @@ static void run_to_end(void)
 
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Stream s = {0};
     Hardware before;
     HwGpioWake wake[4];

@@ -50,17 +50,17 @@ static int load(Binary* b)
     return 1;
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Binary b = {0};
     OsTaskHandle source = NULL, restored = NULL;
     uint8_t* snapshot = NULL;
     uint32_t size = 0, written = 0, i;
     log_file = fopen("snapshot_yield.log", "a");
-    expect(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     expect(load(&b), "load snapshot_yield.wasm");
     if (b.data)
     {

@@ -97,12 +97,14 @@ static OS_HOST_FUNCTION(abort_wait_import)
     OS_HOST_RETURN((uint32_t)(task != NULL ? os_task_abort_wait(task) : OS_STATUS_TASK_NOT_FOUND));
 }
 
-static const OsImport g_env[] = {{"delay_until", "i(ii)", delay_until_import}, {"abort_wait", "i(i)", abort_wait_import}};
-static OsImports g_env_imports = OS_IMPORTS("env", g_env);
+static const WmHostImport g_env[] = {{"delay_until", "i(ii)", delay_until_import}, {"abort_wait", "i(i)", abort_wait_import}};
+static const WmHostImports g_env_imports = {&wm_host_imports, "env", g_env, WM_COUNT(g_env), NULL};
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 
 static void register_imports(void)
 {
-    expect(os_import_add(&g_env_imports) == OS_STATUS_OK, "add delay and abort imports");
+    expect(wm_part_attach(&g_env_imports.part) == NULL, "add delay and abort imports");
 }
 
 static OsStatus create_task(
@@ -143,7 +145,7 @@ static void delete_task(OsTaskHandle* task)
 static void reset_os(void)
 {
     os_shutdown();
-    expect(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "reset OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "reset OS");
     register_imports();
 }
 
@@ -423,11 +425,10 @@ static void test_invalid_period(WasmBinary* wasm)
     delete_task(&task);
 }
 
+
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     WasmBinary wasm = { NULL, 0U };
 
     g_log = fopen("task_delay_until_abort_wait.log", "w");
@@ -439,7 +440,7 @@ int main(void)
     expect(load_wasm(&wasm), "load task delay/abort WASM");
     if (wasm.bytes != NULL)
     {
-        expect(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+        expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
         register_imports();
         test_periodic_phase_and_missed_period(&wasm);
         test_wraparound(&wasm);

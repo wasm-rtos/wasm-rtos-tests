@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -415,22 +416,22 @@ static void put_devices(void)
     g_devices[4].present = 0U;
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
-    HwOneWirePort port = { NULL, ow_transaction, ow_triplet, ow_finish };
-    HwOneWirePort bits_only = { NULL, ow_transaction, NULL, ow_finish };
-    HwOneWirePort empty = { NULL, NULL, NULL, NULL };
+    HwOneWirePort port = { &hw_onewire_port, NULL, ow_transaction, ow_triplet, ow_finish };
+    HwOneWirePort bits_only = { &hw_onewire_port, NULL, ow_transaction, NULL, ow_finish };
+    HwOneWirePort empty = { &hw_onewire_port, NULL, NULL, NULL, NULL };
     OsTaskHandle t = NULL;
     OsTaskHandle other = NULL;
     uint32_t slots;
     uint32_t i;
 
     l = fopen("onewire_api.log", "w");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load onewire_api.wasm");
     if (!b.d)
         return 1;

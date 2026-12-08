@@ -71,14 +71,14 @@ static OS_HOST_FUNCTION(host_publish)
     return NULL;
 }
 
-static const OsImport g_env[] = {{"host_publish", "v(i)", host_publish}};
-static OsImports g_env_imports = OS_IMPORTS("env", g_env);
+static const WmHostImport g_env[] = {{"host_publish", "v(i)", host_publish}};
+static const WmHostImports g_env_imports = {&wm_host_imports, "env", g_env, WM_COUNT(g_env), NULL};
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
     uint8_t bytes[16];
@@ -88,8 +88,8 @@ int main(void)
     int same = 1;
 
     l = fopen("task_memory_access.log", "w");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
-    ok(os_import_add(&g_env_imports) == OS_STATUS_OK, "add env.host_publish");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(wm_part_attach(&g_env_imports.part) == NULL, "add env.host_publish");
     ok(load(&b), "load task_memory_access.wasm");
     if (!b.d)
         return 1;

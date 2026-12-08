@@ -50,16 +50,15 @@ static int load(Binary* binary)
     return 1;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Binary binary = {0};
     OsTaskHandle a = NULL, b = NULL;
     uint32_t a_id = 0, b_id = 0;
     log_file = fopen("task_id_api.log", "a");
-    expect(os_init() == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     expect(load(&binary), "load task_id_api.wasm");
     expect(os_task_get_id(NULL) == 0U, "NULL task id is zero");
     if (binary.data)

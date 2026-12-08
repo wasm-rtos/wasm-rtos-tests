@@ -48,18 +48,17 @@ static int load(Bin* b)
     return 1;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
     OsTaskMemoryUsage usage = {0};
     uint32_t i;
 
     l = fopen("custom_page_size.log", "w");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load custom_page_size.wasm (1-byte pages, 4 KiB C stack)");
     if (!b.d)
         return 1;

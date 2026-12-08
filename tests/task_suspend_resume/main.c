@@ -74,11 +74,11 @@ static int32_t run_to_result(OsTaskHandle t)
     return (int32_t)v.value.i32;
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     OsTaskHandle a = NULL;
     OsTaskHandle other = NULL;
@@ -89,7 +89,7 @@ int main(void)
     uint32_t runs = 0U;
 
     l = fopen("task_suspend_resume.log", "w");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load task_suspend_resume.wasm");
     if (!b.d)
         return 1;

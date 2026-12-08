@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
 
 typedef struct
 {
@@ -101,11 +102,10 @@ static uint8_t main_image[8192];
 static uint8_t extra_image[4096];
 static uint8_t scratch[8192];
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     OsFsTar main_tar;
     OsFsTar extra_tar;
@@ -116,7 +116,7 @@ int main(void)
     uint32_t i;
     char names[128] = "";
     l = fopen("fs_host_api.log", "a");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load fs_host_api.wasm");
     free(b.d);
 

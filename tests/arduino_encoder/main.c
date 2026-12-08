@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -103,22 +105,22 @@ static void capture(void* context, uint32_t task_id, uint32_t fd, const void* da
     }
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     static const char expected[] =
         "position 0\r\nposition 4\r\nposition 8\r\n100\r\nposition 104\r\nposition 108\r\nreset 108\r\n0\r\n";
     static const HwCounterInfo encoder = { HW_COUNTER_QUADRATURE, 0U };
     Bin b = {0};
-    HwCounterPort port = { NULL, fake_start, fake_read, fake_write, NULL, fake_stop };
-    OsOutputPort output = { NULL, capture };
+    HwCounterPort port = { &hw_counter_port, NULL, fake_start, fake_read, fake_write, NULL, fake_stop };
+    OsOutputPort output = { &os_output_port, NULL, capture };
     OsTaskHandle t = NULL;
     uint32_t i;
 
     l = fopen("arduino_encoder.log", "w");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load arduino_encoder.wasm");
     if (!b.d)
         return 1;

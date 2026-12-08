@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -159,23 +161,23 @@ static void capture(void* context, uint32_t task_id, uint32_t fd, const void* da
         memcpy(g_output + used, data, size);
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
-    HwAdcPort adc = { NULL, adc_read, NULL };
+    HwAdcPort adc = { &hw_adc_port, NULL, adc_read, NULL };
     HwAdcInfo pot = { 12U, 3300U };
-    HwGpioPort gpio = { NULL, gpio_configure, gpio_write, gpio_read };
-    HwPwmPort pwm = { NULL, pwm_start, pwm_set_duty, pwm_set_frequency, pwm_stop };
-    HwUartPort uart = { NULL, uart_configure, uart_write, NULL };
-    OsOutputPort output = { NULL, capture };
+    HwGpioPort gpio = { &hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read };
+    HwPwmPort pwm = { &hw_pwm_port, NULL, pwm_start, pwm_set_duty, pwm_set_frequency, pwm_stop };
+    HwUartPort uart = { &hw_uart_port, NULL, uart_configure, uart_write, NULL };
+    OsOutputPort output = { &os_output_port, NULL, capture };
     OsTaskHandle t = NULL;
     uint32_t i;
 
     l = fopen("arduino_analog.log", "w");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load arduino_analog.wasm");
     if (!b.d)
         return 1;

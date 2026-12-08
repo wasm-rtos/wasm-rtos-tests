@@ -50,11 +50,10 @@ static int load(Bin* b)
     return 1;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
     OsValue value;
@@ -62,7 +61,7 @@ int main(void)
     /* A wrong resume can loop forever; fail instead of hanging CI. */
     alarm(60);
     l = fopen("preempt_nested_loop.log", "a");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load preempt_nested_loop.wasm");
     if (b.d)
     {

@@ -65,11 +65,10 @@ static int schedule_until_dead(OsTaskHandle task)
     return 0;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     static const char* entries[] = {"app_main_i32", "app_main_i64", "app_main_f32", "app_main_f64"};
     static const OsValueType types[] = {OS_VALUE_TYPE_I32, OS_VALUE_TYPE_I64, OS_VALUE_TYPE_F32, OS_VALUE_TYPE_F64};
     WasmBinary wasm = {0};
@@ -77,7 +76,7 @@ int main(void)
     g_log = fopen("return_values.log", "w");
     if (!g_log)
         return 1;
-    expect(os_init() == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     expect(load_wasm(&wasm), "load return_values.wasm");
     if (wasm.bytes)
     {

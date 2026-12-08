@@ -47,26 +47,27 @@ static int load(Bin* b)
     return 1;
 }
 
+
+static const WmPart* const g_without_wasi[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
     uint32_t i;
     l = fopen("wasi_puts.log", "a");
     ok(load(&b), "load wasi_puts.wasm");
-    /* WASI is a table the host adds (kernel decision 20): not added, a WASI program's imports are missing. */
-    ok(os_init() == OS_STATUS_OK, "initialize OS without WASI");
+    /* WASI is a part the host lists (os_wasi): not listed, a WASI program's imports are missing. */
+    ok(os_init(g_without_wasi, WM_COUNT(g_without_wasi)) == OS_STATUS_OK, "initialize OS without WASI");
     if (b.d)
     {
         ok(os_task_create(&t, b.d, b.n, "_start", "wasi_puts", 65536U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK,
-           "without os_wasi added, a WASI program does not load");
+           "without os_wasi listed, a WASI program does not load");
         os_task_delete(t);
         t = NULL;
     }
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS with WASI");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS with WASI");
     if (b.d)
     {
         ok(os_task_create(&t, b.d, b.n, "_start", "wasi_puts", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,

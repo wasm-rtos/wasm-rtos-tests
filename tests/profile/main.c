@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
 
 static FILE* g_log;
 static int g_failures;
@@ -58,21 +59,21 @@ static void line(void* context, const char* text)
 static OsProfileCall g_calls[16];
 static OsProfileSample g_samples[16];
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
-    OsProfile profile = {now, 1000U, g_calls, 16U, g_samples, 16U};
+    OsProfile profile = {&os_profile, now, 1000U, g_calls, 16U, g_samples, 16U};
     OsTaskHandle task = NULL;
     uint32_t size = 0U;
     uint8_t* bytes = NULL;
     const char* yield = NULL;
     unsigned long calls = 0UL;
 
-    wm_fast_add();
-    wm_paging_add();
     g_log = fopen("profile.log", "w");
     if (!g_log)
         return 1;
-    expect(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     expect(os_profile_add(NULL) == OS_STATUS_INVALID_ARGUMENT, "a profile needs its clock and tables");
     expect(os_profile_add(&profile) == OS_STATUS_OK, "the profile is added before the program");
     expect((bytes = load("profile.wasm", &size)) != NULL &&

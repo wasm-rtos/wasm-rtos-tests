@@ -115,15 +115,15 @@ static OS_HOST_FUNCTION(notify_import)
                                         : OS_STATUS_TASK_NOT_FOUND));
 }
 
-static const OsImport g_env[] = {{"notify", "i(iii)", notify_import},
+static const WmHostImport g_env[] = {{"notify", "i(iii)", notify_import},
                                  {"notify_wait", "i(iii)", notify_wait_import},
                                  {"notify_value", "i()", notify_value_import},
                                  {"notify_take", "i(ii)", notify_take_import}};
-static OsImports g_env_imports = OS_IMPORTS("env", g_env);
+static const WmHostImports g_env_imports = {&wm_host_imports, "env", g_env, WM_COUNT(g_env), NULL};
 
 static void register_notify_imports(void)
 {
-    expect(os_import_add(&g_env_imports) == OS_STATUS_OK, "add notification imports");
+    expect(wm_part_attach(&g_env_imports.part) == NULL, "add notification imports");
 }
 
 static OsStatus create_task(
@@ -152,11 +152,10 @@ static OsStatus create_task(
     );
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     WasmBinary wasm = {0};
     OsTaskHandle waiter = NULL;
     OsTaskHandle sender = NULL;
@@ -170,7 +169,7 @@ int main(void)
         return 1;
     }
 
-    expect(os_init() == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     register_notify_imports();
     expect(load_wasm(&wasm), "load notification test module");
 

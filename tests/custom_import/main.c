@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
 
 typedef struct WasmBinary
 {
@@ -155,8 +156,8 @@ static OS_HOST_FUNCTION(host_test_value)
     OS_HOST_RETURN(input + 42U);
 }
 
-static const OsImport g_env[] = {{"host_test_value", "i(i)", host_test_value}};
-static OsImports g_env_imports = OS_IMPORTS("env", g_env);
+static const WmHostImport g_env[] = {{"host_test_value", "i(i)", host_test_value}};
+static const WmHostImports g_env_imports = {&wm_host_imports, "env", g_env, WM_COUNT(g_env), NULL};
 
 /* The same name in a table added later: the first table added links it. */
 static OS_HOST_FUNCTION(host_test_value_later)
@@ -167,14 +168,13 @@ static OS_HOST_FUNCTION(host_test_value_later)
     (void)os_host_memory;
     OS_HOST_RETURN(1000U);
 }
-static const OsImport g_later[] = {{"host_test_value", "i(i)", host_test_value_later}};
-static OsImports g_later_imports = OS_IMPORTS("env", g_later);
+static const WmHostImport g_later[] = {{"host_test_value", "i(i)", host_test_value_later}};
+static const WmHostImports g_later_imports = {&wm_host_imports, "env", g_later, WM_COUNT(g_later), NULL};
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
 
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     WasmBinary wasm;
     OsClockPort clock_port;
     OsTaskHandle task = NULL;
@@ -186,11 +186,10 @@ int main(void)
         return 1;
     }
 
-    expect(os_init() == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
 
-    status = os_import_add(&g_env_imports);
-    expect(status == OS_STATUS_OK && os_import_add(&g_env_imports) == OS_STATUS_OK &&
-               os_import_add(&g_later_imports) == OS_STATUS_OK,
+    expect(wm_part_attach(&g_env_imports.part) == NULL && wm_part_attach(&g_env_imports.part) == NULL &&
+               wm_part_attach(&g_later_imports.part) == NULL,
            "add env.host_test_value twice, and a later table with the same name");
 
     if (load_wasm(&wasm))

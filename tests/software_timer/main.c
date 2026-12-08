@@ -4,6 +4,9 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
 
 typedef struct WasmBinary
 {
@@ -110,14 +113,14 @@ static OS_HOST_FUNCTION(notify_take_import)
     return os_host_wait_end();
 }
 
-static const OsImport g_env[] = {{"notify_wait", "i(iii)", notify_wait_import},
+static const WmHostImport g_env[] = {{"notify_wait", "i(iii)", notify_wait_import},
                                  {"notify_value", "i()", notify_value_import},
                                  {"notify_take", "i(ii)", notify_take_import}};
-static OsImports g_env_imports = OS_IMPORTS("env", g_env);
+static const WmHostImports g_env_imports = {&wm_host_imports, "env", g_env, WM_COUNT(g_env), NULL};
 
 static void register_notify_imports(void)
 {
-    expect(os_import_add(&g_env_imports) == OS_STATUS_OK, "add notification imports");
+    expect(wm_part_attach(&g_env_imports.part) == NULL, "add notification imports");
 }
 
 static OsStatus create_task(
@@ -158,7 +161,7 @@ static void delete_task(OsTaskHandle* task)
 static void reset_os(void)
 {
     os_shutdown();
-    expect(os_init() == OS_STATUS_OK, "reset OS for timer scenario");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "reset OS for timer scenario");
     register_notify_imports();
 }
 
@@ -724,9 +727,6 @@ static void test_polled_clock_fallback(WasmBinary* wasm)
 
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     WasmBinary wasm = {0};
 
     g_log = fopen("software_timer.log", "w");
@@ -735,7 +735,7 @@ int main(void)
         return 1;
     }
 
-    expect(os_init() == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     register_notify_imports();
     expect(load_wasm(&wasm), "load software timer test module");
 

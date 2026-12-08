@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -167,21 +168,21 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     return result;
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
-    HwGpioPort gpio = { NULL, fake_configure, fake_write, fake_read };
-    HwSpiPort port = { NULL, fake_transaction };
+    HwGpioPort gpio = { &hw_gpio_port, NULL, fake_configure, fake_write, fake_read };
+    HwSpiPort port = { &hw_spi_port, NULL, fake_transaction };
     OsTaskHandle flash = NULL;
     uint32_t i;
 
     /* Chip select lines have pull-ups on the board: nothing is selected until driven low. */
     memset(g_pin_level, 1, sizeof(g_pin_level));
     l = fopen("bus_spi.log", "w");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load bus_spi.wasm");
     if (!b.d)
         return 1;

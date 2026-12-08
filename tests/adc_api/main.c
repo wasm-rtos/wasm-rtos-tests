@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -84,21 +85,20 @@ static int32_t run(Bin* b, const char* entry)
     return result;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
-    HwAdcPort plain = { NULL, adc_read, NULL };
-    HwAdcPort calibrated = { NULL, adc_read, adc_read_mv };
-    HwAdcPort broken = { NULL, NULL, NULL };
+    HwAdcPort plain = { &hw_adc_port, NULL, adc_read, NULL };
+    HwAdcPort calibrated = { &hw_adc_port, NULL, adc_read, adc_read_mv };
+    HwAdcPort broken = { &hw_adc_port, NULL, NULL, NULL };
     HwAdcInfo pot = { 12U, 3300U };
     HwAdcInfo battery = { 10U, 6600U };
     HwAdcInfo bad = { 0U, 3300U };
 
     l = fopen("adc_api.log", "w");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load adc_api.wasm");
     if (!b.d)
         return 1;
