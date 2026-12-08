@@ -96,11 +96,10 @@ static void delete_task(OsTaskHandle* task)
     }
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     WasmBinary wasm = {0};
     OsQueueHandle queue = NULL;
     OsTaskHandle first_task = NULL;
@@ -115,7 +114,7 @@ int main(void)
         return 1;
     }
 
-    expect(os_init() == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     expect(load_wasm(&wasm), "load blocking queue test module");
 
     expect(os_queue_create(&queue, sizeof(uint32_t), 1U) == OS_STATUS_OK,

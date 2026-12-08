@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -139,26 +141,26 @@ static void capture(void* context, uint32_t task_id, uint32_t fd, const void* da
     }
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     static const char expected[] =
         "hello\r\nTEMP42\r\n3.142\r\nFF\r\n-12\r\n7-x\npadded|4\r\n127\r\n255\r\n"
         "temperature 25.50\r\nno device: 2\r\nspi 0xA5 0xEDCB\r\nslept enough, presses 1\r\n"
         "temperature 25.50\r\nno device: 2\r\nspi 0xA5 0xEDCB\r\nslept enough, presses 1\r\n";
     Bin b = {0};
-    HwGpioPort gpio = { NULL, gpio_configure, gpio_write, gpio_read };
-    HwI2cPort i2c = { NULL, i2c_transaction };
-    HwSpiPort spi = { NULL, spi_transaction };
-    OsOutputPort output = { NULL, capture };
+    HwGpioPort gpio = { &hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read };
+    HwI2cPort i2c = { &hw_i2c_port, NULL, i2c_transaction };
+    HwSpiPort spi = { &hw_spi_port, NULL, spi_transaction };
+    OsOutputPort output = { &os_output_port, NULL, capture };
     OsTaskHandle t = NULL;
     uint8_t pressed = 0;
     uint32_t i;
 
     l = fopen("arduino_core.log", "w");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load arduino_core.wasm");
     if (!b.d)
         return 1;

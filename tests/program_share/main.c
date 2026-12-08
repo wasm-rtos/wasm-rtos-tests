@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 /*
  * Processes of one program share it (docs/decisions.md 9 of the kernel):
  * one program for processes of the same contents, by path or by bytes; a
@@ -156,7 +158,7 @@ static OsStatus store_read(void* context, uint32_t slot, void* frame)
     return OS_STATUS_OK;
 }
 
-static const OsPageStore g_store = { NULL, SLOTS, 0U, store_write, store_read, NULL, NULL, NULL, NULL };
+static const OsPageStore g_store = { &os_page_store, 0U, NULL, SLOTS, 0U, store_write, store_read, NULL, NULL, NULL, NULL };
 
 /* ---- A saved system in host memory. */
 
@@ -197,7 +199,7 @@ static OsStatus stream_read(void* context, void* data, uint32_t size)
 
 static void boot(void)
 {
-    os_init();
+    os_init(g_parts, WM_COUNT(g_parts));
     os_processes_add();
     os_page_store_set(&g_store);
     os_fs_mount("/p", &g_ram_driver, NULL);
@@ -253,9 +255,6 @@ static int32_t expected_result(void)
 
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin loaded = {0};
     Bin a = {0};
     uint8_t* changed = NULL;

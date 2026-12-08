@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -198,16 +200,15 @@ static int32_t result_of(OsTaskHandle t)
     return (int32_t)v.value.i32;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
-    HwGpioPort gpio = { NULL, gpio_configure, gpio_write, gpio_read };
-    HwSpiPort spi = { NULL, spi_transaction, spi_finish };
-    HwI2cPort i2c = { NULL, i2c_transaction, i2c_finish };
-    OsPageStore store = { NULL, 256U, 64U, store_write, store_read, NULL, NULL, NULL };
+    HwGpioPort gpio = { &hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read };
+    HwSpiPort spi = { &hw_spi_port, NULL, spi_transaction, spi_finish };
+    HwI2cPort i2c = { &hw_i2c_port, NULL, i2c_transaction, i2c_finish };
+    OsPageStore store = { &os_page_store, 0U, NULL, 256U, 64U, store_write, store_read, NULL, NULL, NULL };
     OsTaskHandle flash = NULL;
     OsTaskHandle spin = NULL;
     OsTaskHandle second = NULL;
@@ -215,7 +216,7 @@ int main(void)
     uint32_t i;
 
     l = fopen("bus_async.log", "w");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load bus_async.wasm");
     if (!b.d)
         return 1;

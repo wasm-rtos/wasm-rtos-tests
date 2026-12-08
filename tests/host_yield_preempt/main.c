@@ -108,15 +108,14 @@ static uint32_t read_counter(OsTaskHandle t)
     return value;
 }
 
-static const OsImport g_env[] = {
+static const WmHostImport g_env[] = {
     {"host_yield", "v()", host_yield}, {"host_preempt", "v()", host_preempt}, {"host_publish", "v(i)", host_publish}};
-static OsImports g_env_imports = OS_IMPORTS("env", g_env);
+static const WmHostImports g_env_imports = {&wm_host_imports, "env", g_env, WM_COUNT(g_env), NULL};
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
 
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
     OsValue arg;
@@ -127,8 +126,8 @@ int main(void)
     uint32_t next_slice = 0U;
 
     l = fopen("host_yield_preempt.log", "w");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
-    ok(os_import_add(&g_env_imports) == OS_STATUS_OK, "add the host's imports");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(wm_part_attach(&g_env_imports.part) == NULL, "add the host's imports");
     ok(load(&b), "load host_yield_preempt.wasm");
     if (!b.d)
         return 1;

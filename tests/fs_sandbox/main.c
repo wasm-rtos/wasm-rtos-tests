@@ -69,14 +69,14 @@ static uint32_t run_program(Bin* b, const char* name)
     return code;
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     l = fopen("fs_sandbox.log", "a");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS with nothing mounted");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS with nothing mounted");
     ok(load(&b), "load fs_sandbox.wasm");
     if (b.d)
     {

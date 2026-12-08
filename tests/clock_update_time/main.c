@@ -76,16 +76,16 @@ static OsTaskHandle sleep_task(Bin* b, uint32_t delay_ms)
     return create(b, "app_main_sleep", "sleeper", &arg, 1U);
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
 
     l = fopen("clock_update_time.log", "w");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load clock_update_time.wasm");
     if (!b.d)
         return 1;

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
 
 /*
  * Buffers a program passes the OS split across two frames of a paged
@@ -88,14 +89,17 @@ static void capture_write(void* context, uint32_t task_id, uint32_t fd, const vo
     }
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
+/* White-box: the engine's allocator swapped while it runs, to cut the heap up (vm wm_internal.h). */
+void wm_set_allocator(WmAllocator allocator);
+
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     Capture capture = {{0}, 0U};
-    OsOutputPort port = {&capture, capture_write};
+    OsOutputPort port = {&os_output_port, &capture, capture_write};
     OsQueueHandle queue = NULL;
     OsTaskHandle t = NULL;
     OsTaskMemoryUsage usage = {0};
@@ -104,7 +108,7 @@ int main(void)
     uint8_t bytes[12] = {0};
     uint32_t i;
     l = fopen("guest_buffer_frames.log", "a");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     wm_set_allocator(fragmented);
     ok(load(&b), "load guest_buffer_frames.wasm");
     if (!b.d)

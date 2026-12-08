@@ -56,15 +56,14 @@ static void run_until_dead(OsTaskHandle t)
         os_schedule();
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
     l = fopen("missing_import_detail.log", "a");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load missing_import_detail.wasm");
     if (b.d)
     {

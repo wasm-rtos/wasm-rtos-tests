@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -161,11 +163,11 @@ static int frame_is(uint32_t index, uint32_t pin, const uint8_t* bytes, uint32_t
            frame->latch == 300000U;
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     static const char expected[] = "FB0000\r\nFF000000\r\n3\r\n51\r\n18\r\n1\r\nFF0000\r\nFF00\r\n80\r\nFFFFFF\r\n"
                                    "42\r\n2AFF0700\r\n255\r\n1\r\n";
     static const uint32_t fast[4] = { 400U, 850U, 800U, 450U };
@@ -175,14 +177,14 @@ int main(void)
     static const uint8_t filled[9] = { 0x00, 0x33, 0x00, 0x04, 0x02, 0x06, 0x04, 0x02, 0x06 };
     static const uint8_t rgbw[8] = { 0x01, 0x02, 0x03, 0x04, 0x00, 0x00, 0x00, 0xFF };
     Bin b = {0};
-    HwGpioPort gpio = { NULL, gpio_configure, gpio_write, gpio_read };
-    HwPulsePort rmt = { NULL, rmt_configure, rmt_send, rmt_send_bits, NULL, rmt_finish, rmt_release, 25U };
-    OsOutputPort output = { NULL, capture };
+    HwGpioPort gpio = { &hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read };
+    HwPulsePort rmt = { &hw_pulse_port, NULL, rmt_configure, rmt_send, rmt_send_bits, NULL, rmt_finish, rmt_release, 25U };
+    OsOutputPort output = { &os_output_port, NULL, capture };
     OsTaskHandle t = NULL;
     uint32_t i;
 
     l = fopen("arduino_neopixel.log", "w");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load arduino_neopixel.wasm");
     if (!b.d)
         return 1;

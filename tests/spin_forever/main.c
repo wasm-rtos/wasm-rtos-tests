@@ -45,15 +45,14 @@ static int load(Bin* b)
     return 1;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
     l = fopen("spin_forever.log", "a");
-    os_init();
+    os_init(g_parts, WM_COUNT(g_parts));
     ok(load(&b), "load spin_forever.wasm");
     if (b.d)
     {

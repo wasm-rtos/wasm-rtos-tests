@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -136,20 +137,20 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     return result;
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
-    HwI2cPort port = { NULL, fake_transaction };
-    HwI2cPort empty = { NULL, NULL };
+    HwI2cPort port = { &hw_i2c_port, NULL, fake_transaction };
+    HwI2cPort empty = { &hw_i2c_port, NULL, NULL };
     OsTaskHandle sensor = NULL;
     OsTaskHandle display = NULL;
     uint32_t i;
 
     l = fopen("bus_i2c.log", "w");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load bus_i2c.wasm");
     if (!b.d)
         return 1;

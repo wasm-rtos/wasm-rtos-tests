@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -114,22 +115,22 @@ static void dac_stop(void* context, uint32_t channel)
     note("off ");
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     static const char expected[] =
         "gpio25:in on dac=0 dac=128 dac=255 off gpio25:in gpio25:out set25=1 gpio25:in gpio25:in on dac=0 dac=64 off gpio25:in ";
     static const HwDacInfo own = { 8U, 3300U };
     Bin b = {0};
-    HwGpioPort gpio = { NULL, gpio_configure, gpio_write, gpio_read };
-    HwDacPort port = { NULL, dac_start, dac_write, dac_stop };
+    HwGpioPort gpio = { &hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read };
+    HwDacPort port = { &hw_dac_port, NULL, dac_start, dac_write, dac_stop };
     OsTaskHandle t = NULL;
     uint32_t i;
 
     l = fopen("arduino_dac.log", "w");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load arduino_dac.wasm");
     if (!b.d)
         return 1;

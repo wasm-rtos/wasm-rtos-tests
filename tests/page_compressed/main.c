@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
 
 /*
  * A compressed page store (docs/decisions.md 12 of the kernel) above a slow
@@ -108,11 +109,10 @@ static int32_t run_once(Mem* slow, uint32_t* slow_writes)
     return v.value.i32;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     static Mem slow;
     static OsPageStore slow_store, packed_store;
     static uint32_t region[(256U * 1024U) / 4U];
@@ -138,7 +138,7 @@ int main(void)
         /* Through the store itself: frames from one word repeated to random words, back byte for byte. */
         static uint8_t frame[FRAME], back[FRAME];
         uint32_t seed = 7u, fits = 0, refused = 0, wrong = 0;
-        os_init();
+        os_init(g_parts, WM_COUNT(g_parts));
         ok(os_page_store_compressed(&packed_store, region, sizeof(region)) == OS_STATUS_OK, "make a compressed store");
         for (uint32_t k = 0; k < 300u; k++)
         {
@@ -173,12 +173,12 @@ int main(void)
     }
 
     /* The slow store alone, to compare. */
-    os_init();
+    os_init(g_parts, WM_COUNT(g_parts));
     ok(os_page_store_set(&slow_store) == OS_STATUS_OK, "a slow store with 32 KB of RAM for frames");
     ok(run_once(&slow, &plain_writes) == want && plain_writes > 0U, "the program runs through the slow store alone");
     os_shutdown();
 
-    os_init();
+    os_init(g_parts, WM_COUNT(g_parts));
     ok(os_page_store_set(&slow_store) == OS_STATUS_OK, "the slow store again");
     ok(os_page_store_compressed(&packed_store, region, sizeof(region)) == OS_STATUS_OK &&
            os_page_store_add(&packed_store, 5U) == OS_STATUS_OK,

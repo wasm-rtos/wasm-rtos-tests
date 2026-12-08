@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -127,21 +128,21 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     return result;
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     static const uint8_t reply[] = "$PMTK001,220,3*30\r\n";
     Bin b = {0};
-    HwUartPort port = { NULL, uart_configure, uart_write, uart_close };
-    HwUartPort broken = { NULL, NULL, uart_write, NULL };
+    HwUartPort port = { &hw_uart_port, NULL, uart_configure, uart_write, uart_close };
+    HwUartPort broken = { &hw_uart_port, NULL, NULL, uart_write, NULL };
     OsTaskHandle t = NULL;
     uint32_t i;
     uint8_t noise[300];
 
     l = fopen("uart_api.log", "w");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load uart_api.wasm");
     if (!b.d)
         return 1;

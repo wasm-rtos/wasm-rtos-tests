@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
 
 static FILE* g_log;
 static int g_failures;
@@ -53,17 +54,16 @@ static OsTaskMemoryUsage usage_of(OsTaskHandle task)
 
 static uint32_t interpreter_bytes(OsTaskHandle task) { return usage_of(task).interpreter_bytes; }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     uint32_t size = 0;
     uint8_t* bytes = load(&size);
     OsTaskHandle a = NULL, b = NULL, own = NULL, limited = NULL, free_one = NULL;
 
     g_log = fopen("task_store.log", "w");
-    check(size > 0U && os_init() == OS_STATUS_OK, "the program, and the kernel");
+    check(size > 0U && os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "the program, and the kernel");
     os_processes_add();
 
     /* Two processes of one program: one module, the engine's, charged to neither. */

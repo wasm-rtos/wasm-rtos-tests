@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
 
 /*
  * With a page store, a program's memory stays in one block, reached at full
@@ -130,13 +131,13 @@ static void run_until_waiting(OsTaskHandle t)
         os_schedule();
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     /* 40 frames of RAM: one program of 2 pages (32 frames) fits in one block, not two. */
-    static const OsPageStore store = { NULL, SLOTS, 40U, store_write, store_read, NULL, NULL, NULL };
+    static const OsPageStore store = { &os_page_store, 0U, NULL, SLOTS, 40U, store_write, store_read, NULL, NULL, NULL };
     Bin b = {0};
     OsTaskHandle sleeper = NULL;
     OsTaskHandle worker = NULL;
@@ -145,7 +146,7 @@ int main(void)
     int32_t expected = 0;
 
     l = fopen("page_block.log", "w");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load page_block.wasm");
     if (!b.d)
         return 1;

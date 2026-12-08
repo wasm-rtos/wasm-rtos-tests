@@ -90,6 +90,7 @@ static const HwDriverCall echo_calls[] = {
 };
 
 const HwDriver echo_driver = {
+    .part = &hw_driver,
     .interface = "echo",
     .calls = echo_calls,
     .call_count = 3U,
@@ -111,21 +112,20 @@ static int32_t run(Bin* b, const char* entry)
     return code;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     l = fopen("driver_api.log", "a");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load driver_api.wasm");
     if (b.d)
     {
         ok(run(&b, "app_main_absent") == 1,
            "a program that imports interfaces no driver offers loads; their calls are unsupported");
-        ok(hw_driver_add(&echo_driver) == OS_STATUS_OK, "add the host's own driver");
-        ok(hw_driver_add(&echo_driver) == OS_STATUS_OK, "adding it again does nothing");
+        ok(wm_part_attach(&echo_driver.part) == NULL, "add the host's own driver");
+        ok(wm_part_attach(&echo_driver.part) == NULL, "adding it again does nothing");
         ok(run(&b, "app_main_custom") == 42, "a program calls the driver and uses its handle");
         ok(g_closed == 7U, "closing the handle reached the driver");
         free(b.d);

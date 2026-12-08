@@ -5,6 +5,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
 
 /*
  * The whole system saved and restored into a kernel started afresh, as
@@ -164,10 +167,10 @@ static OsStatus find(void* context, const char* name, const uint8_t** out_bytes,
 /* What the host does at every start: the kernel, its page store, its file system. */
 static void boot(const uint8_t* tar, uint32_t tar_size)
 {
-    static const OsPageStore store = { NULL, SLOTS, 256U, store_write, store_read, NULL, NULL, NULL, NULL };
-    os_init();
+    static const OsPageStore store = { &os_page_store, 0U, NULL, SLOTS, 256U, store_write, store_read, NULL, NULL, NULL, NULL };
+    os_init(g_parts, WM_COUNT(g_parts));
     os_processes_add();
-    os_import_add(&os_wasi);
+    wm_part_attach(&os_wasi.part);
     os_page_store_set(&store);
     os_fs_tar_init(&g_tar, tar, tar_size);
     os_fs_mount("/", &os_fs_tar_driver, &g_tar);
@@ -294,9 +297,6 @@ static OsStatus sleep_and_wake(Stream* s, const uint8_t* tar, uint32_t tar_size,
 
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     static uint8_t tar[64 * 1024];
     static uint8_t changed_tar[8 * 1024];
     static const char data[] = "Every byte of this file is read five at a time, with a sleep between reads.\n";

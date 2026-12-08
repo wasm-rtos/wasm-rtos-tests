@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -327,24 +329,24 @@ static void capture(void* context, uint32_t task_id, uint32_t fd, const void* da
     }
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     static const char expected[] =
         "100700000000007E ok\r\n2802000000000070 ok\r\n2801000000000029 ok\r\n2803000000000047 ok\r\n"
         "devices 4\r\nfirst sensor 2802000000000070\r\nalarm 2802000000000070\r\n"
         "2802000000000070 -10.1250\r\n2801000000000029 21.5000\r\n2803000000000047 30.0625\r\n"
         "converted after 0 polls\r\nBB3D\r\n";
     Bin b = {0};
-    HwOneWirePort port = { NULL, ow_transaction, ow_triplet, NULL };
-    OsOutputPort output = { NULL, capture };
+    HwOneWirePort port = { &hw_onewire_port, NULL, ow_transaction, ow_triplet, NULL };
+    OsOutputPort output = { &os_output_port, NULL, capture };
     OsTaskHandle t = NULL;
     uint32_t i;
 
     l = fopen("arduino_onewire.log", "w");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load arduino_onewire.wasm");
     if (!b.d)
         return 1;

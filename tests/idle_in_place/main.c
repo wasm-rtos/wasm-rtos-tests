@@ -81,17 +81,16 @@ static size_t run(const Binary* binary, uint32_t priority, uint32_t raise_at, ui
     return most;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Binary binary = {0};
     uint32_t code, slices, normal_slices = 0;
     size_t normal, idle, raised;
 
     log_file = fopen("idle_in_place.log", "w");
-    expect(os_init() == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     expect(load(&binary), "load idle_in_place.wasm");
     if (binary.data)
     {

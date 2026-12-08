@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -207,21 +208,20 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     return result;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     static const uint8_t grb[9] = { 0x00, 0xFF, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00, 0xFF };
     Bin b = {0};
-    HwGpioPort gpio = { NULL, gpio_configure, gpio_write, gpio_read };
-    HwPulsePort rmt = { NULL, rmt_configure, rmt_send, rmt_send_bits, rmt_receive, rmt_finish, rmt_release, 25U };
-    HwPulsePort broken = { NULL, rmt_configure, rmt_send, NULL, NULL, NULL, rmt_release, 25U };
+    HwGpioPort gpio = { &hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read };
+    HwPulsePort rmt = { &hw_pulse_port, NULL, rmt_configure, rmt_send, rmt_send_bits, rmt_receive, rmt_finish, rmt_release, 25U };
+    HwPulsePort broken = { &hw_pulse_port, NULL, rmt_configure, rmt_send, NULL, NULL, NULL, rmt_release, 25U };
     OsTaskHandle t = NULL;
     uint32_t count;
 
     l = fopen("pulse_api.log", "w");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load pulse_api.wasm");
     if (!b.d)
         return 1;

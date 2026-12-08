@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -156,14 +157,13 @@ static int oled_ones(void)
     return count;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
-    HwDisplayPort port = { NULL, fake_write, fake_fill, fake_flush, fake_brightness };
-    HwDisplayPort no_write = { NULL, NULL, NULL, NULL, NULL };
+    HwDisplayPort port = { &hw_display_port, NULL, fake_write, fake_fill, fake_flush, fake_brightness };
+    HwDisplayPort no_write = { &hw_display_port, NULL, NULL, NULL, NULL, NULL };
     HwDisplayInfo round_lcd = { 240U, 240U, HW_DISPLAY_ROUND, HW_DISPLAY_RGB565, 260U,
                                 HW_DISPLAY_FORMAT_BIT(HW_DISPLAY_RGB565) | HW_DISPLAY_FORMAT_BIT(HW_DISPLAY_XRGB8888),
                                 1U, 200U };
@@ -172,7 +172,7 @@ int main(void)
     HwDisplayInfo bad = round_lcd;
 
     l = fopen("display_api.log", "w");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load display_api.wasm");
     if (!b.d)
         return 1;

@@ -73,11 +73,10 @@ static uint32_t result_of(OsTaskHandle t)
     return (uint32_t)v.value.i32;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
     uint32_t expected = 0U;
@@ -89,7 +88,7 @@ int main(void)
     int ok_all = 1;
 
     l = fopen("snapshot_portable.log", "w");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load snapshot_portable.wasm");
     if (!b.d)
         return 1;

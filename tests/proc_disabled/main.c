@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "os_kernel.h" /* white-box: what the kernel's parts attach */
 
 typedef struct
 {
@@ -48,15 +49,14 @@ static int load(Bin* b)
     return 1;
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
     OsTaskHandle t = NULL;
     l = fopen("proc_disabled.log", "a");
-    ok(os_init() == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     {
         static const uint8_t empty[] = {0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00};
         ok(os_task_spawn(&t, empty, sizeof(empty), NULL, 0U, 0U, 0U) == OS_STATUS_UNSUPPORTED && !t,

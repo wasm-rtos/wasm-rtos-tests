@@ -103,6 +103,7 @@ static void make(Mem* m, OsPageStore* s, uint32_t slots, uint32_t ram_frames)
     m->frames = calloc(slots, FRAME);
     m->slots = slots;
     memset(s, 0, sizeof(*s));
+    s->part = &os_page_store;
     s->context = m;
     s->slots = slots;
     s->ram_frames = ram_frames;
@@ -217,11 +218,10 @@ static int32_t expected(void)
     return (int32_t)(sum & 0x7fffffff);
 }
 
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     l = fopen("page_stores.log", "w");
     ok(load(&g_bin), "load page_stores.wasm");
     if (!g_bin.d)
@@ -229,7 +229,7 @@ int main(void)
     const int32_t want = expected();
 
     /* 1. Priorities: B above A takes the frames; A first after a change; a full store spills. */
-    os_init();
+    os_init(g_parts, WM_COUNT(g_parts));
     make(&g_a, &g_store_a, 256U, 8U);
     make(&g_b, &g_store_b, 30U, 0U);
     ok(os_page_store_set(&g_store_a) == OS_STATUS_OK, "set store A, with 8 frames of RAM");
@@ -258,12 +258,14 @@ int main(void)
     }
     os_shutdown();
 
-    /* 2. Equal priorities take turns. */
-    os_init();
+    /* 2. Equal priorities take turns; the stores listed as parts, the first giving the RAM. */
     make(&g_a, &g_store_a, 256U, 8U);
     make(&g_b, &g_store_b, 256U, 0U);
-    os_page_store_set(&g_store_a);
-    os_page_store_add(&g_store_b, 0U);
+    {
+        static const WmPartList base = {&wm_part_list, g_parts, WM_COUNT(g_parts)};
+        static const WmPart* const listed[] = {&base.part, &g_store_a.part, &g_store_b.part};
+        ok(os_init(listed, WM_COUNT(listed)) == OS_STATUS_OK, "two stores listed: the first turns paging on");
+    }
     {
         OsTaskHandle t = start("turns");
         run(10);
@@ -276,7 +278,7 @@ int main(void)
     os_shutdown();
 
     /* 3. Removing: refused without room, nothing moved; with room every frame and the swapped state move. */
-    os_init();
+    os_init(g_parts, WM_COUNT(g_parts));
     make(&g_a, &g_store_a, 40U, 8U);
     make(&g_b, &g_store_b, 256U, 0U);
     make(&g_c, &g_store_c, 20U, 0U);
@@ -308,7 +310,7 @@ int main(void)
     os_shutdown();
 
     /* 4. A lost store ends the programs with frames on it, and only them. */
-    os_init();
+    os_init(g_parts, WM_COUNT(g_parts));
     make(&g_a, &g_store_a, 256U, 8U);
     make(&g_b, &g_store_b, 256U, 0U); /* L: lost */
     make(&g_c, &g_store_c, 256U, 0U); /* K: kept */
@@ -336,7 +338,7 @@ int main(void)
     os_shutdown();
 
     /* 5. A saved system with two stores comes back on two fresh stores. */
-    os_init();
+    os_init(g_parts, WM_COUNT(g_parts));
     make(&g_a, &g_store_a, 256U, 8U);
     make(&g_b, &g_store_b, 256U, 0U);
     os_page_store_set(&g_store_a);
@@ -348,7 +350,7 @@ int main(void)
         run(6);
         ok(used(&g_store_b) > 0U && os_system_save(stream_write, &s) == OS_STATUS_OK, "save, frames on two stores");
         os_shutdown();
-        os_init();
+        os_init(g_parts, WM_COUNT(g_parts));
         make(&g_a, &g_store_a, 256U, 8U);
         make(&g_b, &g_store_b, 256U, 0U);
         os_page_store_set(&g_store_a);
@@ -364,7 +366,7 @@ int main(void)
     os_shutdown();
 
     /* 6. A read that fails ends the program that needed the frame, and says so. */
-    os_init();
+    os_init(g_parts, WM_COUNT(g_parts));
     make(&g_a, &g_store_a, 256U, 8U);
     os_page_store_set(&g_store_a);
     {

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "hw_internal.h" /* white-box: what the devices' parts attach */
 
 typedef struct
 {
@@ -155,19 +156,19 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     return result;
 }
 
+
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    wm_fast_add();
-    wm_paging_add();
     Bin b = {0};
-    HwGpioPort gpio = { NULL, gpio_configure, gpio_write, gpio_read };
-    HwPwmPort pwm = { NULL, pwm_start, pwm_set_duty, pwm_set_frequency, pwm_stop };
-    HwPwmPort broken = { NULL, pwm_start, NULL, NULL, pwm_stop };
+    HwGpioPort gpio = { &hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read };
+    HwPwmPort pwm = { &hw_pwm_port, NULL, pwm_start, pwm_set_duty, pwm_set_frequency, pwm_stop };
+    HwPwmPort broken = { &hw_pwm_port, NULL, pwm_start, NULL, NULL, pwm_stop };
     OsTaskHandle t = NULL;
 
     l = fopen("pwm_api.log", "w");
-    ok(os_init() == OS_STATUS_OK && os_import_add(&os_wasi) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
     ok(load(&b), "load pwm_api.wasm");
     if (!b.d)
         return 1;

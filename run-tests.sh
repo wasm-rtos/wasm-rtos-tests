@@ -139,7 +139,7 @@ for dir in tests/*; do
     fi
 
     if ! "$CC_BIN" ${sanitize_flags[@]+"${sanitize_flags[@]}"} -std=c11 -Wall -Wextra -D_GNU_SOURCE -D_POSIX_C_SOURCE=200809L ${native_flags[@]+"${native_flags[@]}"} \
-        -Iwasm-rtos/include -Iwasm-rtos/hw/include -Iwasm-rtos/vm/include -Iwasm-rtos/source \
+        -Iwasm-rtos/include -Iwasm-rtos/hw/include -Iwasm-rtos/vm/include -Iwasm-rtos/source -Iwasm-rtos/hw/source \
         "$main" wasm-rtos/source/*.c wasm-rtos/hw/source/*.c wasm-rtos/vm/source/*.c \
         -lm -o "$runner" >>"$build_log" 2>&1; then
         { echo "FAIL building $runner"; cat "$build_log"; } | tee "$log"
