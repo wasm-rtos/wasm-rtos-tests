@@ -662,6 +662,12 @@ static void test_tickless_clock_port(WasmBinary* wasm)
            "early hardware wake rearms remaining deadline");
 
     clock.armed = 0U;
+    expect(os_clock_wakeup() == OS_STATUS_OK &&
+               clock.armed && clock.arm_count == 4U &&
+               clock.last_delay_ms == 2U,
+           "hardware wake before the millisecond turns rearms the same deadline");
+
+    clock.armed = 0U;
     clock.now_ms = 1005U;
     expect(os_clock_wakeup() == OS_STATUS_OK &&
                os_task_get_state(task) == OS_TASK_READY,
