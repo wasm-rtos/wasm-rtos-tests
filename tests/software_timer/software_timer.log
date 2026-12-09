@@ -113,6 +113,7 @@ PASS stopping nearest timer cancels hardware alarm
 PASS restarting timer rearms hardware alarm
 PASS scheduler polls absolute clock without periodic os_tick
 PASS early hardware wake rearms remaining deadline
+PASS hardware wake before the millisecond turns rearms the same deadline
 PASS hardware wake advances absolute time and expires timer
 PASS tickless timer resumes target task
 PASS tickless port has no stale alarm after completion
