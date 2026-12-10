@@ -56,7 +56,7 @@ static int32_t run_to_result(OsTaskHandle t)
     uint32_t i;
     for (i = 0; t && i < 50U && os_task_get_state(t) != OS_TASK_DEAD; i++)
         os_schedule();
-    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != OS_STATUS_OK)
+    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != 0)
         return -1;
     return (int32_t)v.value.i32;
 }
@@ -110,12 +110,13 @@ static OsTaskHandle recursion(Bin* b, uint32_t depth, uint32_t stack_size)
     arg.type = OS_VALUE_TYPE_I32;
     arg.value.i32 = depth;
     if (os_task_create_with_args(&t, b->d, b->n, "app_main_recurse", &arg, 1U, "recurse", stack_size,
-                                 OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+                                 OS_TASK_PRIORITY_NORMAL) != 0)
         return NULL;
     return t;
 }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
+                                         &os_error_texts.part};
 
 int main(void)
 {
@@ -126,51 +127,51 @@ int main(void)
     uint32_t peak_40 = 0U;
 
     l = fopen("task_stack.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     os_processes_add();
     ok(load(&b), "load task_stack.wasm");
     if (!b.d)
         return 1;
 
     /* Where the size comes from. */
-    ok(os_task_create(&t, b.d, b.n, "app_main", "own", 0U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+    ok(os_task_create(&t, b.d, b.n, "app_main", "own", 0U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
        "create without a size");
     ok(stack_of(t) == 4096U, "the program's own 4 KiB request applies (an unknown key is skipped)");
     ok(t && os_task_get_app_name(t) && strcmp(os_task_get_app_name(t), "Stack test") == 0,
        "the program's name is read from its metadata");
     os_task_delete(t);
-    ok(os_task_create(&t, b.d, b.n, "app_main", "explicit", 16384U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+    ok(os_task_create(&t, b.d, b.n, "app_main", "explicit", 16384U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
        "create with 16 KiB");
     ok(stack_of(t) == 16384U, "the creator's size wins over the program's");
     os_task_delete(t);
-    ok(os_task_create(&t, (uint8_t*)plain_module, sizeof(plain_module), NULL, "plain", 0U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+    ok(os_task_create(&t, (uint8_t*)plain_module, sizeof(plain_module), NULL, "plain", 0U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
        "create a module without settings");
     ok(stack_of(t) == 8192U, "it gets the 8 KiB default");
     os_task_delete(t);
-    ok(os_task_spawn(&t, b.d, b.n, NULL, 0U, 0U, 12288U) == OS_STATUS_OK && t && stack_of(t) == 12288U,
+    ok(os_task_spawn(&t, b.d, b.n, NULL, 0U, 0U, 12288U) == 0 && t && stack_of(t) == 12288U,
        "spawn with a 12 KiB stack");
     os_task_delete(t);
-    ok(os_task_spawn(&t, b.d, b.n, NULL, 0U, 0U, 0U) == OS_STATUS_OK && t && stack_of(t) == 4096U,
+    ok(os_task_spawn(&t, b.d, b.n, NULL, 0U, 0U, 0U) == 0 && t && stack_of(t) == 4096U,
        "spawn without a size uses the program's request");
     os_task_delete(t);
 
     /* A section that is not whole records fails the load. */
     t = NULL;
     ok(os_task_create(&t, (uint8_t*)malformed_module, sizeof(malformed_module), NULL, "bad", 0U, OS_TASK_PRIORITY_NORMAL) ==
-           OS_STATUS_WASM_ERROR && !t,
+           -WM_EBADPROGRAM && !t,
        "a malformed wasm-rtos.app section is rejected");
     ok(strcmp(os_get_last_error_phase(), "app_metadata") == 0, "the error names the metadata");
     ok(os_task_create(&t, (uint8_t*)future_module, sizeof(future_module), NULL, "future", 0U, OS_TASK_PRIORITY_NORMAL) ==
-           OS_STATUS_UNSUPPORTED && !t,
+           -WM_EUNSUPPORTED && !t,
        "a program for another ABI major version is refused");
-    ok(os_task_create(&t, (uint8_t*)plain_module, sizeof(plain_module), NULL, "plain", 0U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK &&
+    ok(os_task_create(&t, (uint8_t*)plain_module, sizeof(plain_module), NULL, "plain", 0U, OS_TASK_PRIORITY_NORMAL) == 0 &&
            t && os_task_get_app_name(t) == NULL,
        "a program without a name has none");
     os_task_delete(t);
     t = NULL;
 
     /* The high-water mark grows with use and outlives the task. */
-    ok(os_task_create(&t, b.d, b.n, "app_main", "tiny", 0U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t, "create a trivial task");
+    ok(os_task_create(&t, b.d, b.n, "app_main", "tiny", 0U, OS_TASK_PRIORITY_NORMAL) == 0 && t, "create a trivial task");
     run_to_result(t);
     tiny_peak = usage_of(t).stack_peak_bytes;
     os_task_delete(t);

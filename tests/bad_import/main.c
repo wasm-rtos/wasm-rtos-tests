@@ -80,13 +80,14 @@ static int load_wasm(const char* path, WasmBinary* binary)
     return 1;
 }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
+                                         &os_error_texts.part};
 
 int main(void)
 {
     WasmBinary wasm;
     OsTaskHandle task = NULL;
-    OsStatus status;
+    int status;
     const char* phase;
     const char* result;
 
@@ -96,7 +97,7 @@ int main(void)
         return 1;
     }
 
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
 
     if (load_wasm("bad_import.wasm", &wasm))
     {
@@ -106,9 +107,9 @@ int main(void)
         phase = os_get_last_error_phase();
         result = os_get_last_error_result();
 
-        expect(status == OS_STATUS_WASM_ERROR, "task creation reports WASM error");
+        expect(status == -WM_EBADPROGRAM, "task creation reports WASM error");
         expect(task == NULL, "failed creation returns null task");
-        expect(os_get_last_error_status() == OS_STATUS_WASM_ERROR, "diagnostic status is WASM error");
+        expect(os_get_last_error_status() == -WM_EBADPROGRAM, "diagnostic status is WASM error");
         expect(phase != NULL && strcmp(phase, "none") != 0, "diagnostic phase is recorded");
         expect(result != NULL && result[0] != '\0', "diagnostic result is recorded");
         expect(os_get_task_count() == 0U, "failed task was not inserted");

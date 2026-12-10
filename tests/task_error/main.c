@@ -53,14 +53,15 @@ static OsTaskHandle run(Bin* b, const char* entry)
 {
     OsTaskHandle t = NULL;
     uint32_t i;
-    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != 0)
         return NULL;
     for (i = 0; i < 100U && os_task_get_state(t) != OS_TASK_DEAD; i++)
         os_schedule();
     return t;
 }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
+                                         &os_error_texts.part};
 
 int main(void)
 {
@@ -69,7 +70,7 @@ int main(void)
     const char* error = NULL;
 
     l = fopen("task_error.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load task_error.wasm");
     if (!b.d)
         return 1;

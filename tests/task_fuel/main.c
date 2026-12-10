@@ -60,14 +60,14 @@ int main(void)
     OsTaskHandle t2 = NULL;
     uint32_t i;
     l = fopen("task_fuel.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load task_fuel.wasm");
     ok(os_task_get_fuel_used(NULL) == 0U, "no task, no fuel");
     if (b.d)
     {
-        ok(os_task_create(&t1, b.d, b.n, "_start", "first", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t1,
+        ok(os_task_create(&t1, b.d, b.n, "_start", "first", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t1,
            "create first task");
-        ok(os_task_create(&t2, b.d, b.n, "_start", "second", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t2,
+        ok(os_task_create(&t2, b.d, b.n, "_start", "second", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t2,
            "create second task");
         if (t1 && t2)
         {
@@ -88,7 +88,7 @@ int main(void)
                "fuel left at a yield is not counted");
             printf("fuel %llu over %u slices\n", (unsigned long long)os_task_get_fuel_used(t1),
                    (unsigned)os_task_get_run_count(t1));
-            ok(os_task_delete(t1) == OS_STATUS_OK && os_task_delete(t2) == OS_STATUS_OK, "delete tasks");
+            ok(os_task_delete(t1) == 0 && os_task_delete(t2) == 0, "delete tasks");
         }
         free(b.d);
     }

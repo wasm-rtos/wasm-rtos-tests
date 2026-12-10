@@ -53,7 +53,7 @@ static int load(Bin* b)
 static int32_t return_i32(OsTaskHandle t)
 {
     OsValue v;
-    if (os_task_get_return_value(t, &v) != OS_STATUS_OK || v.type != OS_VALUE_TYPE_I32)
+    if (os_task_get_return_value(t, &v) != 0 || v.type != OS_VALUE_TYPE_I32)
         return -1000;
     return (int32_t)v.value.i32;
 }
@@ -76,14 +76,14 @@ int main(void)
     OsTaskHandle t = NULL;
     uint32_t i;
     l = fopen("proc_spawn_wait.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     os_processes_add();
     ok(load(&b), "load proc_spawn_wait.wasm");
     if (b.d)
     {
         int saw_parent_waiting = 0;
         uint32_t most_tasks = 0U;
-        ok(os_task_create(&t, b.d, b.n, NULL, "parent", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+        ok(os_task_create(&t, b.d, b.n, NULL, "parent", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
            "create parent task");
         for (i = 0; t && i < 500U && os_task_get_state(t) != OS_TASK_DEAD; i++)
         {
@@ -105,7 +105,7 @@ int main(void)
             /* The parent is task 1; its children were created as tasks 2 and 3. */
             ok(os_task_find_by_id(2U) == NULL && os_task_find_by_id(3U) == NULL, "collected children were reclaimed");
             ok(os_task_find_by_id(os_task_get_id(t)) == t, "host-created parent stays until deleted");
-            ok(os_task_delete(t) == OS_STATUS_OK, "delete parent");
+            ok(os_task_delete(t) == 0, "delete parent");
         }
         free(b.d);
     }

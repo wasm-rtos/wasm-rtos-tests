@@ -70,7 +70,7 @@ int main(void)
 
     log_file = fopen("vm_heap.log", "w");
     /* A new heap has nothing given out: before is all zeros. */
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS over the heap");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS over the heap");
     heap = wm_heap_current();
     expect(heap != NULL, "the interpreter's heap made");
     if (!heap)
@@ -79,12 +79,12 @@ int main(void)
     if (binary.data)
     {
         expect(os_task_create(&task, binary.data, binary.size, "app_main", "vm_heap", 64U * 1024U,
-                              OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK &&
+                              OS_TASK_PRIORITY_NORMAL) == 0 &&
                    task != NULL,
                "create task");
         for (i = 0; task && i < 100000U && os_task_get_state(task) != OS_TASK_DEAD; ++i)
         {
-            if (os_schedule() != OS_STATUS_OK)
+            if (os_schedule() != 0)
                 break;
             /* The most records the cache held, and the heap then. */
             if (wm_code_cache_bytes() > code_during)
@@ -102,7 +102,7 @@ int main(void)
             /* Sanitizer builds run in place (wm_module_predecoded): no records then. */
             expect(during.used >= before.used + code_during, "records come from the interpreter's heap");
             expect(wm_heap_check(heap), "heap whole while code is cached");
-            expect(os_task_delete(task) == OS_STATUS_OK, "delete task");
+            expect(os_task_delete(task) == 0, "delete task");
         }
         free(binary.data);
     }

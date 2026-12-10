@@ -51,7 +51,7 @@ static int load(Bin* b)
 static OsTaskHandle create(Bin* b, const char* entry, const char* name, OsValue* args, uint32_t argc)
 {
     OsTaskHandle t = NULL;
-    if (os_task_create_with_args(&t, b->d, b->n, entry, args, argc, name, 65536U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create_with_args(&t, b->d, b->n, entry, args, argc, name, 65536U, OS_TASK_PRIORITY_NORMAL) != 0)
         return NULL;
     return t;
 }
@@ -69,7 +69,7 @@ static int32_t run_to_result(OsTaskHandle t)
     uint32_t i;
     for (i = 0; t && i < 50U && os_task_get_state(t) != OS_TASK_DEAD; i++)
         os_schedule();
-    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != OS_STATUS_OK)
+    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != 0)
         return -1;
     return (int32_t)v.value.i32;
 }
@@ -89,7 +89,7 @@ int main(void)
     uint32_t runs = 0U;
 
     l = fopen("task_suspend_resume.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load task_suspend_resume.wasm");
     if (!b.d)
         return 1;
@@ -100,19 +100,19 @@ int main(void)
     ok(a && other, "create two spinning tasks");
     schedule(4U);
     ok(os_task_get_run_count(a) > 0U && os_task_get_run_count(other) > 0U, "both tasks share the processor");
-    ok(os_task_suspend(a) == OS_STATUS_OK, "suspend a ready task");
+    ok(os_task_suspend(a) == 0, "suspend a ready task");
     ok(os_task_get_state(a) == OS_TASK_SUSPENDED, "task is SUSPENDED");
-    ok(os_task_suspend(a) == OS_STATUS_OK && os_task_get_state(a) == OS_TASK_SUSPENDED, "suspending twice is harmless");
+    ok(os_task_suspend(a) == 0 && os_task_get_state(a) == OS_TASK_SUSPENDED, "suspending twice is harmless");
     runs = os_task_get_run_count(a);
     schedule(6U);
     ok(os_task_get_run_count(a) == runs, "suspended task gets no slices");
     ok(os_task_get_run_count(other) > runs, "the other task keeps running");
-    ok(os_task_resume(a) == OS_STATUS_OK && os_task_get_state(a) == OS_TASK_READY, "resume makes the task READY");
+    ok(os_task_resume(a) == 0 && os_task_get_state(a) == OS_TASK_READY, "resume makes the task READY");
     schedule(4U);
     ok(os_task_get_run_count(a) > runs, "resumed task runs again");
-    ok(os_task_resume(other) == OS_STATUS_OK && os_task_get_state(other) != OS_TASK_SUSPENDED,
+    ok(os_task_resume(other) == 0 && os_task_get_state(other) != OS_TASK_SUSPENDED,
        "resuming a task that is not suspended changes nothing");
-    ok(os_task_suspend(NULL) == OS_STATUS_INVALID_ARGUMENT && os_task_resume(NULL) == OS_STATUS_INVALID_ARGUMENT,
+    ok(os_task_suspend(NULL) == -WM_EINVAL && os_task_resume(NULL) == -WM_EINVAL,
        "NULL task is rejected");
     os_task_delete(a);
     os_task_delete(other);
@@ -123,29 +123,29 @@ int main(void)
     os_schedule();
     ok(os_task_get_state(sleeper) == OS_TASK_WAITING, "task waits in its 1000 ms delay");
     os_tick(100U);
-    ok(os_task_suspend(sleeper) == OS_STATUS_OK && os_task_get_state(sleeper) == OS_TASK_SUSPENDED,
+    ok(os_task_suspend(sleeper) == 0 && os_task_get_state(sleeper) == OS_TASK_SUSPENDED,
        "suspend the delayed task");
     os_tick(2000U);
     ok(os_task_get_state(sleeper) == OS_TASK_SUSPENDED, "the old deadline does not wake a suspended task");
-    ok(os_task_resume(sleeper) == OS_STATUS_OK, "resume the task");
+    ok(os_task_resume(sleeper) == 0, "resume the task");
     ok(run_to_result(sleeper) == 2100, "delay ended at resume, after 2100 ms");
     os_task_delete(sleeper);
 
     /* A suspended receiver gives up its wait: it does not take items meanwhile. */
-    ok(os_queue_create(&queue, sizeof(uint32_t), 1U) == OS_STATUS_OK, "create queue");
-    ok(os_queue_set_name(queue, "inbox") == OS_STATUS_OK, "name the queue");
+    ok(os_queue_create(&queue, sizeof(uint32_t), 1U) == 0, "create queue");
+    ok(os_queue_set_name(queue, "inbox") == 0, "name the queue");
     receiver = create(&b, "app_main_receive", "receiver", NULL, 0U);
     os_schedule();
     ok(receiver && os_task_get_state(receiver) == OS_TASK_WAITING, "receiver blocks on the empty queue");
-    ok(os_task_suspend(receiver) == OS_STATUS_OK, "suspend the blocked receiver");
-    ok(os_queue_send(queue, &item) == OS_STATUS_OK, "send while the receiver is suspended");
+    ok(os_task_suspend(receiver) == 0, "suspend the blocked receiver");
+    ok(os_queue_send(queue, &item) == 0, "send while the receiver is suspended");
     ok(os_queue_get_count(queue) == 1U, "the suspended receiver does not take the item");
-    ok(os_task_resume(receiver) == OS_STATUS_OK, "resume the receiver");
+    ok(os_task_resume(receiver) == 0, "resume the receiver");
     ok(run_to_result(receiver) == -9, "its receive returns -WR_EBUSY");
     ok(os_queue_get_count(queue) == 1U, "the item is still queued");
 
     /* Dead tasks cannot be suspended or resumed. */
-    ok(os_task_suspend(receiver) == OS_STATUS_TASK_DEAD && os_task_resume(receiver) == OS_STATUS_TASK_DEAD,
+    ok(os_task_suspend(receiver) == -WM_EDEAD && os_task_resume(receiver) == -WM_EDEAD,
        "dead task reports TASK_DEAD");
     os_task_delete(receiver);
     os_queue_delete(queue);

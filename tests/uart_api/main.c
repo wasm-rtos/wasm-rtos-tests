@@ -65,17 +65,17 @@ static char g_sent[64];
 static uint32_t g_sent_length;
 static uint32_t g_closed;
 
-static OsStatus uart_configure(void* context, uint32_t uart, uint32_t baud, uint32_t format, uint32_t* out_baud)
+static int uart_configure(void* context, uint32_t uart, uint32_t baud, uint32_t format, uint32_t* out_baud)
 {
     (void)context;
     (void)uart;
     g_baud = baud;
     g_format = format;
     *out_baud = baud;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus uart_write(void* context, uint32_t uart, const uint8_t* data, uint32_t size, uint32_t* out_written)
+static int uart_write(void* context, uint32_t uart, const uint8_t* data, uint32_t size, uint32_t* out_written)
 {
     uint32_t room = sizeof(g_fifo) - g_fifo_used;
     uint32_t count = size < room ? size : room;
@@ -84,7 +84,7 @@ static OsStatus uart_write(void* context, uint32_t uart, const uint8_t* data, ui
     memcpy(g_fifo + g_fifo_used, data, count);
     g_fifo_used += count;
     *out_written = count;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void uart_close(void* context, uint32_t uart)
@@ -118,9 +118,9 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     OsValue v;
     int32_t result = -100000;
     for (uint32_t i = 0; t && i < 1000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(10U);
-    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == OS_STATUS_OK)
+    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == 0)
         result = (int32_t)v.value.i32;
     printf("     %s returned %d\n", entry, (int)result);
     if (t)
@@ -142,15 +142,15 @@ int main(void)
     uint8_t noise[300];
 
     l = fopen("uart_api.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load uart_api.wasm");
     if (!b.d)
         return 1;
     ok(finish(start(&b, "app_main_try"), "app_main_try") == -13, "without a port uart-open returns -WR_EUNSUPPORTED");
-    ok(hw_uart_port_set(&broken) == OS_STATUS_INVALID_ARGUMENT && hw_uart_port_set(&port) == OS_STATUS_OK,
+    ok(hw_uart_port_set(&broken) == -WM_EINVAL && hw_uart_port_set(&port) == 0,
        "a port needs configure and write");
-    ok(hw_uart_add("uart1", 1U, 0U) == OS_STATUS_OK && hw_uart_add("uart2", 2U, 921600U) == OS_STATUS_OK &&
-           hw_uart_add("uart1", 3U, 0U) == OS_STATUS_BUSY,
+    ok(hw_uart_add("uart1", 1U, 0U) == 0 && hw_uart_add("uart2", 2U, 921600U) == 0 &&
+           hw_uart_add("uart1", 3U, 0U) == -WM_EINUSE,
        "register two serial ports, the second up to 921600 baud");
 
     /* Bytes before the program opens the port are not kept. */
@@ -160,7 +160,7 @@ int main(void)
     {
         if (os_task_get_state(t) == OS_TASK_WAITING)
             drain();
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(1U);
     }
     drain();

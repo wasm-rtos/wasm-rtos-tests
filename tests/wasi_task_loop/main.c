@@ -56,19 +56,19 @@ int main(void)
     Bin b = {0};
     OsTaskHandle t = NULL;
     l = fopen("wasi_task_loop.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load wasi_task_loop.wasm");
     if (b.d)
     {
-        ok(os_task_create(&t, b.d, b.n, "_start", "wasi_task_loop", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK &&
+        ok(os_task_create(&t, b.d, b.n, "_start", "wasi_task_loop", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 &&
                t,
            "create WASI loop task");
         if (t)
         {
-            ok(os_schedule() == OS_STATUS_OK, "run one scheduler slice");
+            ok(os_schedule() == 0, "run one scheduler slice");
             ok(os_task_get_state(t) == OS_TASK_READY, "fuel exhaustion returns task to READY");
             ok(os_task_get_run_count(t) == 1U, "one scheduler slice recorded");
-            ok(os_task_delete(t) == OS_STATUS_OK, "delete WASI loop task");
+            ok(os_task_delete(t) == 0, "delete WASI loop task");
         }
         free(b.d);
     }

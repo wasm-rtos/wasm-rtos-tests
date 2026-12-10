@@ -54,7 +54,7 @@ static int32_t run_to_result(OsTaskHandle t)
     uint32_t i;
     for (i = 0; t && i < 50U && os_task_get_state(t) != OS_TASK_DEAD; i++)
         os_schedule();
-    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != OS_STATUS_OK)
+    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != 0)
         return -1;
     return (int32_t)v.value.i32;
 }
@@ -68,7 +68,7 @@ static OS_HOST_FUNCTION(host_publish)
     (void)os_host_user;
     (void)os_host_memory;
     g_buffer_address = address;
-    return NULL;
+    return 0;
 }
 
 static const WmHostImport g_env[] = {{"host_publish", "v(i)", host_publish}};
@@ -88,19 +88,19 @@ int main(void)
     int same = 1;
 
     l = fopen("task_memory_access.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
-    ok(wm_part_attach(&g_env_imports.part) == NULL, "add env.host_publish");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
+    ok(wm_part_attach(&g_env_imports.part) == 0, "add env.host_publish");
     ok(load(&b), "load task_memory_access.wasm");
     if (!b.d)
         return 1;
 
-    ok(os_task_create(&t, b.d, b.n, "app_main", "memory", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+    ok(os_task_create(&t, b.d, b.n, "app_main", "memory", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
        "create task");
     os_schedule();
     ok(os_task_get_state(t) == OS_TASK_WAITING && g_buffer_address != 0U, "task published its buffer and sleeps");
 
     /* Read what the guest initialized, then replace it. */
-    ok(os_task_read_memory(t, g_buffer_address, bytes, sizeof(bytes)) == OS_STATUS_OK, "read the guest buffer");
+    ok(os_task_read_memory(t, g_buffer_address, bytes, sizeof(bytes)) == 0, "read the guest buffer");
     for (i = 0U; i < sizeof(bytes); ++i)
         same &= bytes[i] == (uint8_t)(i + 1U);
     ok(same, "host sees the guest's initial bytes");
@@ -109,14 +109,14 @@ int main(void)
         replacement[i] = (uint8_t)(100U + i);
         expected += replacement[i];
     }
-    ok(os_task_write_memory(t, g_buffer_address, replacement, sizeof(replacement)) == OS_STATUS_OK, "write the guest buffer");
+    ok(os_task_write_memory(t, g_buffer_address, replacement, sizeof(replacement)) == 0, "write the guest buffer");
 
     /* Bounds are checked, including addresses near the 32-bit limit. */
-    ok(os_task_read_memory(t, 0xFFFFFFF0U, bytes, 4U) == OS_STATUS_OUT_OF_BOUNDS, "read past linear memory is rejected");
-    ok(os_task_write_memory(t, 0xFFFFFFFFU, replacement, 2U) == OS_STATUS_OUT_OF_BOUNDS, "address overflow is rejected");
-    ok(os_task_read_memory(t, g_buffer_address, NULL, 4U) == OS_STATUS_INVALID_ARGUMENT, "NULL buffer is rejected");
-    ok(os_task_read_memory(t, g_buffer_address, NULL, 0U) == OS_STATUS_OK, "an empty read needs no buffer");
-    ok(os_task_read_memory(NULL, 0U, bytes, 1U) == OS_STATUS_INVALID_ARGUMENT, "NULL task is rejected");
+    ok(os_task_read_memory(t, 0xFFFFFFF0U, bytes, 4U) == -WM_EFAULT, "read past linear memory is rejected");
+    ok(os_task_write_memory(t, 0xFFFFFFFFU, replacement, 2U) == -WM_EFAULT, "address overflow is rejected");
+    ok(os_task_read_memory(t, g_buffer_address, NULL, 4U) == -WM_EINVAL, "NULL buffer is rejected");
+    ok(os_task_read_memory(t, g_buffer_address, NULL, 0U) == 0, "an empty read needs no buffer");
+    ok(os_task_read_memory(NULL, 0U, bytes, 1U) == -WM_EINVAL, "NULL task is rejected");
 
     os_tick(10U);
     ok(run_to_result(t) == (int32_t)expected, "guest sees the bytes the host wrote");

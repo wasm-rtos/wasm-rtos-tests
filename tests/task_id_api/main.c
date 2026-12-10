@@ -58,17 +58,17 @@ int main(void)
     OsTaskHandle a = NULL, b = NULL;
     uint32_t a_id = 0, b_id = 0;
     log_file = fopen("task_id_api.log", "a");
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     expect(load(&binary), "load task_id_api.wasm");
     expect(os_task_get_id(NULL) == 0U, "NULL task id is zero");
     if (binary.data)
     {
         expect(os_task_create(&a, binary.data, binary.size, "app_main", "task_id_a", 64U * 1024U,
-                              OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK &&
+                              OS_TASK_PRIORITY_NORMAL) == 0 &&
                    a != NULL,
                "create first task");
         expect(os_task_create(&b, binary.data, binary.size, "app_main", "task_id_b", 64U * 1024U,
-                              OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK &&
+                              OS_TASK_PRIORITY_NORMAL) == 0 &&
                    b != NULL,
                "create second task");
         if (a && b)
@@ -80,9 +80,9 @@ int main(void)
             expect(os_task_find_by_id(a_id) == a && os_task_find_by_id(b_id) == b, "find tasks by id");
         }
         if (a)
-            expect(os_task_delete(a) == OS_STATUS_OK, "delete first task");
+            expect(os_task_delete(a) == 0, "delete first task");
         if (b)
-            expect(os_task_delete(b) == OS_STATUS_OK, "delete second task");
+            expect(os_task_delete(b) == 0, "delete second task");
         if (a_id)
             expect(os_task_find_by_id(a_id) == NULL, "deleted first task id not found");
         if (b_id)

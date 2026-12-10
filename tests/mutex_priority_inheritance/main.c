@@ -57,7 +57,7 @@ static int load_wasm(WasmBinary* binary)
     return 1;
 }
 
-static OsStatus create_task(
+static int create_task(
     OsTaskHandle* out_task,
     WasmBinary* wasm,
     const char* entry,
@@ -101,32 +101,32 @@ int main(void)
         return 1;
     }
 
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     expect(load_wasm(&wasm), "load mutex test module");
-    expect(os_mutex_create(&mutex) == OS_STATUS_OK && mutex != NULL,
+    expect(os_mutex_create(&mutex) == 0 && mutex != NULL,
            "create mutex");
     mutex_id = os_mutex_get_id(mutex);
     expect(os_mutex_find_by_id(mutex_id) == mutex && os_mutex_find_by_id(0U) == NULL, "find mutex by id");
-    expect(os_mutex_set_name(mutex, "m") == OS_STATUS_OK, "name the mutex");
+    expect(os_mutex_set_name(mutex, "m") == 0, "name the mutex");
 
     if (wasm.bytes != NULL && mutex != NULL)
     {
         expect(create_task(&low, &wasm, "app_main_low", "low", 0U,
-                           OS_TASK_PRIORITY_LOW) == OS_STATUS_OK,
+                           OS_TASK_PRIORITY_LOW) == 0,
                "create low-priority owner");
-        expect(os_schedule() == OS_STATUS_OK, "low task locks and yields");
+        expect(os_schedule() == 0, "low task locks and yields");
         expect(os_mutex_get_owner(mutex) == low, "low task owns mutex");
         expect(os_task_get_state(low) == OS_TASK_READY,
                "low task is ready after yield");
 
         expect(create_task(&medium, &wasm, "app_main_medium", "medium", 0U,
-                           OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+                           OS_TASK_PRIORITY_NORMAL) == 0,
                "create medium-priority task");
         expect(create_task(&high, &wasm, "app_main_high", "high", 0U,
-                           OS_TASK_PRIORITY_HIGH) == OS_STATUS_OK,
+                           OS_TASK_PRIORITY_HIGH) == 0,
                "create high-priority waiter");
 
-        expect(os_schedule() == OS_STATUS_OK, "high task blocks on mutex");
+        expect(os_schedule() == 0, "high task blocks on mutex");
         expect(os_task_get_state(high) == OS_TASK_WAITING,
                "high task waits for mutex");
         expect(os_task_get_base_priority(low) == OS_TASK_PRIORITY_LOW,
@@ -134,7 +134,7 @@ int main(void)
         expect(os_task_get_priority(low) == OS_TASK_PRIORITY_HIGH,
                "owner inherits waiter priority");
 
-        expect(os_schedule() == OS_STATUS_OK,
+        expect(os_schedule() == 0,
                "inherited owner runs before medium task");
         expect(os_task_get_run_count(medium) == 0U,
                "medium task does not cause priority inversion");
@@ -145,17 +145,17 @@ int main(void)
         expect(os_task_get_state(high) == OS_TASK_READY,
                "high waiter becomes ready");
 
-        expect(os_schedule() == OS_STATUS_OK, "high waiter resumes");
+        expect(os_schedule() == 0, "high waiter resumes");
         expect(os_task_get_state(high) == OS_TASK_DEAD,
                "high waiter exits after unlock");
         expect(os_task_get_exit_code(high) == 0U,
                "blocked mutex call returns success after resume");
         expect(os_mutex_get_owner(mutex) == NULL, "mutex is released");
 
-        expect(os_schedule() == OS_STATUS_OK, "medium task finally runs");
+        expect(os_schedule() == 0, "medium task finally runs");
         expect(os_task_get_state(medium) == OS_TASK_DEAD,
                "medium task exits normally");
-        expect(os_schedule() == OS_STATUS_OK,
+        expect(os_schedule() == 0,
                "preempted low-priority task finishes");
         expect(os_task_get_state(low) == OS_TASK_DEAD,
                "low task exits after higher priorities complete");
@@ -163,9 +163,9 @@ int main(void)
                    os_task_get_exit_code(medium) == 0U,
                "all mutex test tasks return success");
 
-        expect(os_task_delete(low) == OS_STATUS_OK, "delete low task");
-        expect(os_task_delete(medium) == OS_STATUS_OK, "delete medium task");
-        expect(os_task_delete(high) == OS_STATUS_OK, "delete high task");
+        expect(os_task_delete(low) == 0, "delete low task");
+        expect(os_task_delete(medium) == 0, "delete medium task");
+        expect(os_task_delete(high) == 0, "delete high task");
     }
 
     os_mutex_delete(mutex);

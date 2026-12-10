@@ -58,14 +58,14 @@ int main(void)
     uint32_t i;
 
     l = fopen("custom_page_size.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load custom_page_size.wasm (1-byte pages, 4 KiB C stack)");
     if (!b.d)
         return 1;
 
-    ok(os_task_create(&t, b.d, b.n, "app_main", "small", 0U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+    ok(os_task_create(&t, b.d, b.n, "app_main", "small", 0U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
        "a module with 1-byte pages loads");
-    ok(os_task_get_memory_usage(t, &usage) == OS_STATUS_OK && usage.linear_memory_bytes < 16384U,
+    ok(os_task_get_memory_usage(t, &usage) == 0 && usage.linear_memory_bytes < 16384U,
        "its linear memory is a few KiB, not 64 KiB pages");
     printf("linear memory at start: %u bytes\n", usage.linear_memory_bytes);
     if (l)

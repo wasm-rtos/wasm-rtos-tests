@@ -108,7 +108,7 @@ int main(void)
 
     copy_driver.map = NULL;
     l = fopen("proc_spawn_path.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     os_processes_add();
     ok(load(&b), "load proc_spawn_path.wasm");
     if (b.d)
@@ -116,55 +116,55 @@ int main(void)
         image = calloc(1U, b.n + 2048U);
         image_size = tar_add(image, 0U, "bin/proc_spawn_path", '0', b.d, b.n) + 1024U;
     }
-    ok(image && os_fs_tar_init(&tar, image, image_size) == OS_STATUS_OK, "program image is valid");
-    ok(image && os_fs_tar_init(&copy_tar, image, image_size) == OS_STATUS_OK, "second view of the image is valid");
-    ok(os_fs_mount("/", &os_fs_tar_driver, &tar) == OS_STATUS_OK, "mount mapping driver at /");
-    ok(os_fs_mount("/ram", &copy_driver, &copy_tar) == OS_STATUS_OK, "mount copying driver at /ram");
+    ok(image && os_fs_tar_init(&tar, image, image_size) == 0, "program image is valid");
+    ok(image && os_fs_tar_init(&copy_tar, image, image_size) == 0, "second view of the image is valid");
+    ok(os_fs_mount("/", &os_fs_tar_driver, &tar) == 0, "mount mapping driver at /");
+    ok(os_fs_mount("/ram", &copy_driver, &copy_tar) == 0, "mount copying driver at /ram");
 
     /* Mapped: runs from the image and keeps the mount busy until destroyed. */
-    ok(os_task_spawn_path(&t, "/bin/proc_spawn_path", child_argv, 3U, 0U, 0U) == OS_STATUS_OK && t,
+    ok(os_task_spawn_path(&t, "/bin/proc_spawn_path", child_argv, 3U, 0U, 0U) == 0 && t,
        "spawn mapped program by path with argv");
-    ok(os_fs_unmount("/") == OS_STATUS_BUSY, "mount of a running mapped program is busy");
+    ok(os_fs_unmount("/") == -WM_EBUSY, "mount of a running mapped program is busy");
     ok(run_until_dead(t) == 7U, "mapped program got argv and exited with 7");
-    ok(os_fs_unmount("/") == OS_STATUS_BUSY, "dead but undeleted program still holds its mount");
-    ok(os_task_delete(t) == OS_STATUS_OK, "delete mapped program");
-    ok(os_fs_unmount("/") == OS_STATUS_OK, "mount is free after the program is destroyed");
-    ok(os_fs_mount("/", &os_fs_tar_driver, &tar) == OS_STATUS_OK, "mount mapping driver again");
+    ok(os_fs_unmount("/") == -WM_EBUSY, "dead but undeleted program still holds its mount");
+    ok(os_task_delete(t) == 0, "delete mapped program");
+    ok(os_fs_unmount("/") == 0, "mount is free after the program is destroyed");
+    ok(os_fs_mount("/", &os_fs_tar_driver, &tar) == 0, "mount mapping driver again");
 
     /* Without argv the program sees its path as argv[0]. */
     t = NULL;
-    ok(os_task_spawn_path(&t, "/bin/proc_spawn_path", NULL, 0U, 0U, 0U) == OS_STATUS_OK && t,
+    ok(os_task_spawn_path(&t, "/bin/proc_spawn_path", NULL, 0U, 0U, 0U) == 0 && t,
        "spawn by path without argv");
     ok(run_until_dead(t) == 42U, "argv[0] is the program path");
     os_task_delete(t);
 
     /* Copied: the program no longer needs its file system. */
     t = NULL;
-    ok(os_task_spawn_path(&t, "/ram/bin/proc_spawn_path", copy_argv, 3U, 0U, 0U) == OS_STATUS_OK && t,
+    ok(os_task_spawn_path(&t, "/ram/bin/proc_spawn_path", copy_argv, 3U, 0U, 0U) == 0 && t,
        "spawn program from a driver without map");
-    ok(os_fs_unmount("/ram") == OS_STATUS_OK, "copied program does not hold its mount");
+    ok(os_fs_unmount("/ram") == 0, "copied program does not hold its mount");
     ok(run_until_dead(t) == 9U, "copied program runs after its mount is gone");
     os_task_delete(t);
 
     /* Errors leave no process behind. */
     t = NULL;
-    ok(os_task_spawn_path(&t, "/bin/missing", NULL, 0U, 0U, 0U) == OS_STATUS_FILE_NOT_FOUND && !t,
+    ok(os_task_spawn_path(&t, "/bin/missing", NULL, 0U, 0U, 0U) == -WM_ENOTFOUND && !t,
        "missing file is FILE_NOT_FOUND");
-    ok(os_task_spawn_path(&t, "/bin", NULL, 0U, 0U, 0U) == OS_STATUS_IS_A_DIRECTORY && !t,
+    ok(os_task_spawn_path(&t, "/bin", NULL, 0U, 0U, 0U) == -WM_EISDIR && !t,
        "directory is IS_A_DIRECTORY");
-    ok(os_task_spawn_path(&t, "/ram/bin/proc_spawn_path", NULL, 0U, 0U, 0U) == OS_STATUS_FILE_NOT_FOUND,
+    ok(os_task_spawn_path(&t, "/ram/bin/proc_spawn_path", NULL, 0U, 0U, 0U) == -WM_ENOTFOUND,
        "unmounted path is FILE_NOT_FOUND");
-    ok(os_task_spawn_path(&t, NULL, NULL, 0U, 0U, 0U) == OS_STATUS_INVALID_ARGUMENT, "NULL path is rejected");
-    ok(os_task_spawn_path(&t, "", NULL, 0U, 0U, 0U) == OS_STATUS_INVALID_ARGUMENT, "empty path is rejected");
+    ok(os_task_spawn_path(&t, NULL, NULL, 0U, 0U, 0U) == -WM_EINVAL, "NULL path is rejected");
+    ok(os_task_spawn_path(&t, "", NULL, 0U, 0U, 0U) == -WM_EINVAL, "empty path is rejected");
 
     /* A guest spawns by path, waits for the child and checks guest errors. */
     t = NULL;
-    ok(os_task_spawn_path(&t, "/bin/proc_spawn_path", parent_argv, 2U, 0U, 0U) == OS_STATUS_OK && t,
+    ok(os_task_spawn_path(&t, "/bin/proc_spawn_path", parent_argv, 2U, 0U, 0U) == 0 && t,
        "spawn guest parent");
     ok(run_until_dead(t) == 0U, "guest spawn_path, wait and error codes work");
     os_task_delete(t);
     ok(os_get_task_count() == 0U, "no process left behind");
-    ok(os_fs_unmount("/") == OS_STATUS_OK, "every image was released");
+    ok(os_fs_unmount("/") == 0, "every image was released");
 
     os_shutdown();
     free(image);

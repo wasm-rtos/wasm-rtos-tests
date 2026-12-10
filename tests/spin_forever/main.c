@@ -56,15 +56,15 @@ int main(void)
     ok(load(&b), "load spin_forever.wasm");
     if (b.d)
     {
-        ok(os_task_create(&t, b.d, b.n, "app_main", "spin_forever", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK &&
+        ok(os_task_create(&t, b.d, b.n, "app_main", "spin_forever", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 &&
                t,
            "create long-running task");
         if (t)
         {
-            ok(os_schedule() == OS_STATUS_OK, "run one scheduler slice");
+            ok(os_schedule() == 0, "run one scheduler slice");
             ok(os_task_get_state(t) == OS_TASK_READY, "fuel exhaustion returns task to READY");
             ok(os_task_get_run_count(t) == 1U, "one scheduler slice recorded");
-            ok(os_task_delete(t) == OS_STATUS_OK, "delete long-running task");
+            ok(os_task_delete(t) == 0, "delete long-running task");
         }
         free(b.d);
     }

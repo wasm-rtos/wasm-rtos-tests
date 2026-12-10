@@ -62,44 +62,44 @@ static uint32_t g_stops;
 static uint32_t g_writes;
 static uint32_t g_pin25_flags = 0xFFFFFFFFU;
 
-static OsStatus gpio_configure(void* context, uint32_t pin, uint32_t flags)
+static int gpio_configure(void* context, uint32_t pin, uint32_t flags)
 {
     (void)context;
     if (pin == 25U)
         g_pin25_flags = flags;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_write(void* context, uint32_t pin, uint8_t level)
+static int gpio_write(void* context, uint32_t pin, uint8_t level)
 {
     (void)context;
     (void)pin;
     (void)level;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_read(void* context, uint32_t pin, uint8_t* out_level)
+static int gpio_read(void* context, uint32_t pin, uint8_t* out_level)
 {
     (void)context;
     (void)pin;
     *out_level = 0U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus dac_start(void* context, uint32_t channel)
+static int dac_start(void* context, uint32_t channel)
 {
     (void)context;
     g_on[channel] = 1U;
     g_starts++;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus dac_write(void* context, uint32_t channel, uint32_t raw)
+static int dac_write(void* context, uint32_t channel, uint32_t raw)
 {
     (void)context;
     g_value[channel] = raw;
     g_writes++;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void dac_stop(void* context, uint32_t channel)
@@ -112,7 +112,7 @@ static void dac_stop(void* context, uint32_t channel)
 static OsTaskHandle start(Bin* b, const char* entry)
 {
     OsTaskHandle t = NULL;
-    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != 0)
         return NULL;
     return t;
 }
@@ -128,9 +128,9 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     OsValue v;
     int32_t result = -100000;
     for (uint32_t i = 0; t && i < 100000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(1U);
-    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == OS_STATUS_OK)
+    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == 0)
         result = (int32_t)v.value.i32;
     printf("     %s returned %d\n", entry, (int)result);
     if (t)
@@ -153,22 +153,22 @@ int main(void)
     OsTaskHandle t = NULL;
 
     l = fopen("dac_api.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load dac_api.wasm");
     if (!b.d)
         return 1;
-    ok(hw_gpio_port_set(&gpio) == OS_STATUS_OK && hw_gpio_add_pin("gpio25", 25U, HW_GPIO_CAN_ALL, 0U) == OS_STATUS_OK &&
-           hw_gpio_add_pin("gpio26", 26U, HW_GPIO_CAN_ALL, 0U) == OS_STATUS_OK,
+    ok(hw_gpio_port_set(&gpio) == 0 && hw_gpio_add_pin("gpio25", 25U, HW_GPIO_CAN_ALL, 0U) == 0 &&
+           hw_gpio_add_pin("gpio26", 26U, HW_GPIO_CAN_ALL, 0U) == 0,
        "GPIO pins 25 and 26");
 
     ok(finish(start(&b, "app_main_try"), "app_main_try") == -13, "without a port dac-open returns -WR_EUNSUPPORTED");
-    ok(hw_dac_port_set(&empty) == OS_STATUS_INVALID_ARGUMENT, "a port needs write and stop");
-    ok(hw_dac_port_set(&port) == OS_STATUS_OK, "install the DAC port");
+    ok(hw_dac_port_set(&empty) == -WM_EINVAL, "a port needs write and stop");
+    ok(hw_dac_port_set(&port) == 0, "install the DAC port");
     ok(finish(start(&b, "app_main_try"), "app_main_try") == -13, "without outputs dac-open returns -WR_EUNSUPPORTED");
-    ok(hw_dac_add_channel("gpio25", 1U, &own) == OS_STATUS_OK && hw_dac_add_channel("dac0", 0U, &chip) == OS_STATUS_OK,
+    ok(hw_dac_add_channel("gpio25", 1U, &own) == 0 && hw_dac_add_channel("dac0", 0U, &chip) == 0,
        "register GPIO 25's converter and an external chip");
-    ok(hw_dac_add_channel("gpio25", 3U, &own) == OS_STATUS_BUSY && hw_dac_add_channel("x", 1U, &own) == OS_STATUS_BUSY &&
-           hw_dac_add_channel("y", 4U, &bad) == OS_STATUS_INVALID_ARGUMENT,
+    ok(hw_dac_add_channel("gpio25", 3U, &own) == -WM_EINUSE && hw_dac_add_channel("x", 1U, &own) == -WM_EINUSE &&
+           hw_dac_add_channel("y", 4U, &bad) == -WM_EINVAL,
        "names and channels are registered once, with a resolution");
 
     ok(finish(start(&b, "app_main_basic"), "app_main_basic") == 0,

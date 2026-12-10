@@ -57,7 +57,7 @@ static int schedule_until_dead(OsTaskHandle task)
     uint32_t i;
     for (i = 0U; i < 10U; ++i)
     {
-        if (os_schedule() != OS_STATUS_OK)
+        if (os_schedule() != 0)
             return 0;
         if (os_task_get_state(task) == OS_TASK_DEAD)
             return 1;
@@ -72,26 +72,26 @@ int main(void)
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
     WasmBinary wasm = {0};
     OsTaskHandle task = NULL;
-    OsStatus status;
+    int status;
     g_log = fopen("yield_once.log", "w");
     if (!g_log)
         return 1;
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     expect(load_wasm(&wasm), "load yield_once.wasm");
     if (wasm.bytes)
     {
         status = os_task_create(&task, wasm.bytes, wasm.size, "app_main", "yield_once", 64U * 1024U,
                                 OS_TASK_PRIORITY_NORMAL);
-        expect(status == OS_STATUS_OK && task != NULL, "create task");
+        expect(status == 0 && task != NULL, "create task");
         if (task)
         {
-            expect(os_schedule() == OS_STATUS_OK, "run until yield");
+            expect(os_schedule() == 0, "run until yield");
             expect(os_task_get_state(task) == OS_TASK_READY, "yield returns task to READY");
             expect(os_task_get_run_count(task) == 1U, "one scheduler slice consumed");
             expect(schedule_until_dead(task), "resume task after yield");
             expect(os_task_get_exit_reason(task) == OS_TASK_EXIT_RETURNED, "task returned normally");
             expect(os_task_get_exit_code(task) == 0U, "task returned zero");
-            expect(os_task_delete(task) == OS_STATUS_OK, "delete task");
+            expect(os_task_delete(task) == 0, "delete task");
         }
         free(wasm.bytes);
     }

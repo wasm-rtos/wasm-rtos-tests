@@ -116,62 +116,62 @@ int main(void)
     uint32_t i;
     char names[128] = "";
     l = fopen("fs_host_api.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load fs_host_api.wasm");
     free(b.d);
 
     size = build_main_image(scratch);
     scratch[0] ^= 0x01U;
-    ok(os_fs_tar_init(&main_tar, scratch, size) == OS_STATUS_INVALID_ARGUMENT, "image with a bad header checksum is rejected");
-    ok(os_fs_tar_init(&main_tar, main_image, 700U) == OS_STATUS_INVALID_ARGUMENT, "image size must be whole blocks");
+    ok(os_fs_tar_init(&main_tar, scratch, size) == -WM_EINVAL, "image with a bad header checksum is rejected");
+    ok(os_fs_tar_init(&main_tar, main_image, 700U) == -WM_EINVAL, "image size must be whole blocks");
     size = build_main_image(scratch);
     /* Keep only the first header: its 15 data bytes would lie past the end. */
-    ok(os_fs_tar_init(&main_tar, scratch, 512U) == OS_STATUS_INVALID_ARGUMENT, "truncated entry data is rejected");
+    ok(os_fs_tar_init(&main_tar, scratch, 512U) == -WM_EINVAL, "truncated entry data is rejected");
 
     size = build_main_image(main_image);
-    ok(os_fs_tar_init(&main_tar, main_image, size) == OS_STATUS_OK, "main image is valid");
-    ok(os_fs_tar_init(&extra_tar, extra_image, build_extra_image(extra_image)) == OS_STATUS_OK, "extra image is valid");
-    ok(os_fs_mount("/", &os_fs_tar_driver, &main_tar) == OS_STATUS_OK, "mount at /");
-    ok(os_fs_mount("/", &os_fs_tar_driver, &main_tar) == OS_STATUS_BUSY, "second mount at / is refused");
-    ok(os_fs_mount("relative", &os_fs_tar_driver, &main_tar) == OS_STATUS_INVALID_ARGUMENT, "relative mount path is refused");
-    ok(os_fs_mount("/extra/", &os_fs_tar_driver, &extra_tar) == OS_STATUS_OK, "mount at /extra/ (normalized)");
+    ok(os_fs_tar_init(&main_tar, main_image, size) == 0, "main image is valid");
+    ok(os_fs_tar_init(&extra_tar, extra_image, build_extra_image(extra_image)) == 0, "extra image is valid");
+    ok(os_fs_mount("/", &os_fs_tar_driver, &main_tar) == 0, "mount at /");
+    ok(os_fs_mount("/", &os_fs_tar_driver, &main_tar) == -WM_EBUSY, "second mount at / is refused");
+    ok(os_fs_mount("relative", &os_fs_tar_driver, &main_tar) == -WM_EINVAL, "relative mount path is refused");
+    ok(os_fs_mount("/extra/", &os_fs_tar_driver, &extra_tar) == 0, "mount at /extra/ (normalized)");
 
-    ok(os_fs_stat("/hello.txt", &st) == OS_STATUS_OK && st.type == OS_FS_TYPE_FILE && st.size == 15U, "stat a file");
-    ok(os_fs_stat("//docs/../hello.txt", &st) == OS_STATUS_OK && st.size == 15U, "stat normalizes the path");
-    ok(os_fs_stat("/docs/nested", &st) == OS_STATUS_OK && st.type == OS_FS_TYPE_DIRECTORY, "stat an implied directory");
-    ok(os_fs_stat("/._hello.txt", &st) == OS_STATUS_FILE_NOT_FOUND, "macOS metadata entries are hidden");
-    ok(os_fs_stat("/nope", &st) == OS_STATUS_FILE_NOT_FOUND, "stat a missing path");
+    ok(os_fs_stat("/hello.txt", &st) == 0 && st.type == OS_FS_TYPE_FILE && st.size == 15U, "stat a file");
+    ok(os_fs_stat("//docs/../hello.txt", &st) == 0 && st.size == 15U, "stat normalizes the path");
+    ok(os_fs_stat("/docs/nested", &st) == 0 && st.type == OS_FS_TYPE_DIRECTORY, "stat an implied directory");
+    ok(os_fs_stat("/._hello.txt", &st) == -WM_ENOTFOUND, "macOS metadata entries are hidden");
+    ok(os_fs_stat("/nope", &st) == -WM_ENOTFOUND, "stat a missing path");
 
-    for (i = 0; os_fs_read_dir("/", i, &entry) == OS_STATUS_OK; i++)
+    for (i = 0; os_fs_read_dir("/", i, &entry) == 0; i++)
     {
         strcat(names, entry.name);
         strcat(names, entry.type == OS_FS_TYPE_DIRECTORY ? "/ " : " ");
     }
     printf("root: %s\n", names);
     ok(strcmp(names, "hello.txt docs/ extra/ ") == 0, "root lists files, directories and mount points once, in order");
-    ok(os_fs_read_dir("/hello.txt", 0, &entry) == OS_STATUS_NOT_A_DIRECTORY, "read_dir on a file");
+    ok(os_fs_read_dir("/hello.txt", 0, &entry) == -WM_ENOTDIR, "read_dir on a file");
 
     {
         void* handle = NULL;
         uint64_t mapped_size = 0U;
         const uint8_t* mapped = NULL;
-        ok(os_fs_tar_driver.open(&main_tar, "hello.txt", &handle) == OS_STATUS_OK, "driver opens a file");
+        ok(os_fs_tar_driver.open(&main_tar, "hello.txt", &handle) == 0, "driver opens a file");
         mapped = os_fs_tar_driver.map(&main_tar, handle, &mapped_size);
         ok(mapped == main_image + 512 && mapped_size == 15U, "file data is served in place without a copy");
     }
 
-    ok(os_fs_unmount("/extra") == OS_STATUS_OK, "unmount /extra");
-    ok(os_fs_stat("/extra", &st) == OS_STATUS_FILE_NOT_FOUND, "unmounted path is gone");
-    ok(os_fs_unmount("/extra") == OS_STATUS_FILE_NOT_FOUND, "second unmount reports not found");
+    ok(os_fs_unmount("/extra") == 0, "unmount /extra");
+    ok(os_fs_stat("/extra", &st) == -WM_ENOTFOUND, "unmounted path is gone");
+    ok(os_fs_unmount("/extra") == -WM_ENOTFOUND, "second unmount reports not found");
 
     for (i = 0; i < 7U; i++)
     {
         char path[16];
         snprintf(path, sizeof(path), "/m%u", i);
         spare[i] = extra_tar;
-        ok(os_fs_mount(path, &os_fs_tar_driver, &spare[i]) == OS_STATUS_OK, "fill the mount table");
+        ok(os_fs_mount(path, &os_fs_tar_driver, &spare[i]) == 0, "fill the mount table");
     }
-    ok(os_fs_mount("/m7", &os_fs_tar_driver, &extra_tar) == OS_STATUS_LIMIT_REACHED, "ninth mount is refused");
+    ok(os_fs_mount("/m7", &os_fs_tar_driver, &extra_tar) == -WM_ELIMIT, "ninth mount is refused");
     os_shutdown();
     if (l)
         fclose(l);

@@ -81,7 +81,7 @@ static File* file_named(const char* path)
     return NULL;
 }
 
-static OsStatus ram_stat(void* context, const char* path, OsFsStat* out)
+static int ram_stat(void* context, const char* path, OsFsStat* out)
 {
     File* file = file_named(path);
     (void)context;
@@ -89,37 +89,37 @@ static OsStatus ram_stat(void* context, const char* path, OsFsStat* out)
     {
         out->type = OS_FS_TYPE_DIRECTORY;
         out->size = 0;
-        return OS_STATUS_OK;
+        return 0;
     }
     if (!file)
-        return OS_STATUS_FILE_NOT_FOUND;
+        return -WM_ENOTFOUND;
     out->type = OS_FS_TYPE_FILE;
     out->size = file->size;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus ram_open(void* context, const char* path, void** out)
+static int ram_open(void* context, const char* path, void** out)
 {
     (void)context;
     *out = file_named(path);
-    return *out ? OS_STATUS_OK : OS_STATUS_FILE_NOT_FOUND;
+    return *out ? 0 : -WM_ENOTFOUND;
 }
 
-static OsStatus ram_read(void* context, void* handle, uint64_t offset, void* buffer, uint32_t length, uint32_t* out_read)
+static int ram_read(void* context, void* handle, uint64_t offset, void* buffer, uint32_t length, uint32_t* out_read)
 {
     File* file = (File*)handle;
     (void)context;
     if (offset >= file->size)
     {
         *out_read = 0;
-        return OS_STATUS_OK;
+        return 0;
     }
     if (length > file->size - offset)
         length = file->size - (uint32_t)offset;
     memcpy(buffer, file->bytes + offset, length);
     *out_read = length;
     g_reads += length;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void ram_close(void* context, void* handle)
@@ -128,13 +128,13 @@ static void ram_close(void* context, void* handle)
     (void)handle;
 }
 
-static OsStatus ram_read_dir(void* context, const char* path, uint32_t index, OsFsDirEntry* out)
+static int ram_read_dir(void* context, const char* path, uint32_t index, OsFsDirEntry* out)
 {
     (void)context;
     (void)path;
     (void)index;
     (void)out;
-    return OS_STATUS_END_OF_DIRECTORY;
+    return -WM_ENOTFOUND;
 }
 
 static const OsFsDriver g_ram_driver = { ram_stat, ram_open, ram_read, ram_close, ram_read_dir, NULL };
@@ -144,18 +144,18 @@ static const OsFsDriver g_ram_driver = { ram_stat, ram_open, ram_read, ram_close
 #define SLOTS 256U
 static uint8_t g_slots[SLOTS][4096];
 
-static OsStatus store_write(void* context, uint32_t slot, const void* frame)
+static int store_write(void* context, uint32_t slot, const void* frame)
 {
     (void)context;
     memcpy(g_slots[slot], frame, 4096U);
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus store_read(void* context, uint32_t slot, void* frame)
+static int store_read(void* context, uint32_t slot, void* frame)
 {
     (void)context;
     memcpy(frame, g_slots[slot], 4096U);
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static const OsPageStore g_store = { &os_page_store, 0U, NULL, SLOTS, 0U, store_write, store_read, NULL, NULL, NULL, NULL };
@@ -170,7 +170,7 @@ typedef struct
     uint32_t at;
 } Stream;
 
-static OsStatus stream_write(void* context, const void* data, uint32_t size)
+static int stream_write(void* context, const void* data, uint32_t size)
 {
     Stream* s = (Stream*)context;
     if (s->n + size > s->cap)
@@ -178,23 +178,23 @@ static OsStatus stream_write(void* context, const void* data, uint32_t size)
         uint32_t cap = (s->n + size) * 2U;
         uint8_t* d = realloc(s->d, cap);
         if (!d)
-            return OS_STATUS_OUT_OF_MEMORY;
+            return -WM_ENOMEM;
         s->d = d;
         s->cap = cap;
     }
     memcpy(s->d + s->n, data, size);
     s->n += size;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus stream_read(void* context, void* data, uint32_t size)
+static int stream_read(void* context, void* data, uint32_t size)
 {
     Stream* s = (Stream*)context;
     if (size > s->n - s->at)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     memcpy(data, s->d + s->at, size);
     s->at += size;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void boot(void)
@@ -211,14 +211,14 @@ static OsTaskHandle spawn(const char* path)
 {
     OsTaskHandle t = NULL;
     const char* argv[] = { path };
-    return os_task_spawn_path(&t, path, argv, 1U, OS_TASK_PRIORITY_NORMAL, 0U) == OS_STATUS_OK ? t : NULL;
+    return os_task_spawn_path(&t, path, argv, 1U, OS_TASK_PRIORITY_NORMAL, 0U) == 0 ? t : NULL;
 }
 
 static void run(uint32_t ms)
 {
     for (uint32_t i = 0; i < ms; i++)
     {
-        for (int s = 0; s < 8 && os_schedule() == OS_STATUS_OK; s++)
+        for (int s = 0; s < 8 && os_schedule() == 0; s++)
         {
         }
         os_tick(1U);
@@ -236,7 +236,7 @@ static int all_dead(OsTaskHandle* tasks, int count)
 static int32_t result_of(OsTaskHandle t)
 {
     OsValue v;
-    return os_task_get_return_value(t, &v) == OS_STATUS_OK ? v.value.i32 : -1;
+    return os_task_get_return_value(t, &v) == 0 ? v.value.i32 : -1;
 }
 
 /* What a whole run of the program returns, worked out here. */
@@ -304,14 +304,14 @@ int main(void)
         ok(t[3] && t[3]->wasm_bytes != t[0]->wasm_bytes, "the old processes keep the old bytes");
 
         /* From bytes, as a program starting a child from memory. */
-        ok(os_task_spawn(&t[4], a.d, a.n, NULL, 0U, OS_TASK_PRIORITY_NORMAL, 0U) == OS_STATUS_OK && t[4] &&
+        ok(os_task_spawn(&t[4], a.d, a.n, NULL, 0U, OS_TASK_PRIORITY_NORMAL, 0U) == 0 && t[4] &&
                t[4]->process->program == t[0]->process->program && os_get_program_count() == 2U,
            "spawn from equal bytes shares the loaded program, no copy");
 
         run(5);
         /* Every process of the first program swapped out: its module goes; it comes back when one runs. */
-        ok(os_task_swap_out(t[0]) == OS_STATUS_OK && os_task_swap_out(t[1]) == OS_STATUS_OK &&
-               os_task_swap_out(t[2]) == OS_STATUS_OK && os_task_swap_out(t[4]) == OS_STATUS_OK,
+        ok(os_task_swap_out(t[0]) == 0 && os_task_swap_out(t[1]) == 0 &&
+               os_task_swap_out(t[2]) == 0 && os_task_swap_out(t[4]) == 0,
            "swap out every process of the first program");
         ok(t[0]->process->program->module == NULL && t[3]->process->program->module != NULL,
            "its module is freed; the other program keeps its own");
@@ -341,10 +341,10 @@ int main(void)
         ids[0] = t[0] ? os_task_get_id(t[0]) : 0;
         ids[1] = t[1] ? os_task_get_id(t[1]) : 0;
         run(5);
-        ok(os_system_save(stream_write, &s) == OS_STATUS_OK, "save two processes of one program");
+        ok(os_system_save(stream_write, &s) == 0, "save two processes of one program");
         os_shutdown();
         boot();
-        ok(os_system_restore(stream_read, &s, NULL, NULL, 0U) == OS_STATUS_OK, "restore them");
+        ok(os_system_restore(stream_read, &s, NULL, NULL, 0U) == 0, "restore them");
         t[0] = os_task_find_by_id(ids[0]);
         t[1] = os_task_find_by_id(ids[1]);
         ok(t[0] && t[1] && t[0]->process->program == t[1]->process->program && os_get_program_count() == 1U,

@@ -51,28 +51,28 @@ static int load(Bin* b)
     return 1;
 }
 
-static OsStatus gpio_configure(void* context, uint32_t pin, uint32_t flags)
+static int gpio_configure(void* context, uint32_t pin, uint32_t flags)
 {
     (void)context;
     (void)pin;
     (void)flags;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_write(void* context, uint32_t pin, uint8_t level)
+static int gpio_write(void* context, uint32_t pin, uint8_t level)
 {
     (void)context;
     (void)pin;
     (void)level;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_read(void* context, uint32_t pin, uint8_t* out_level)
+static int gpio_read(void* context, uint32_t pin, uint8_t* out_level)
 {
     (void)context;
     (void)pin;
     *out_level = 0U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /* A remote-control peripheral that keeps every train it sends, in order. */
@@ -91,15 +91,15 @@ static uint32_t g_configured[32];
 static uint32_t g_released[32];
 static uint32_t g_stray;
 
-static OsStatus rmt_configure(void* context, uint32_t pin, uint32_t flags)
+static int rmt_configure(void* context, uint32_t pin, uint32_t flags)
 {
     (void)context;
     g_configured[pin] = flags | 0x100U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /* Only the latch after the bytes is expected: one low item. */
-static OsStatus rmt_send(void* context, uint32_t pin, const uint32_t* items, uint32_t count, uint32_t carrier_hz)
+static int rmt_send(void* context, uint32_t pin, const uint32_t* items, uint32_t count, uint32_t carrier_hz)
 {
     Frame* last = g_frame_count ? &g_frames[g_frame_count - 1U] : NULL;
     (void)context;
@@ -107,17 +107,17 @@ static OsStatus rmt_send(void* context, uint32_t pin, const uint32_t* items, uin
         g_stray++;
     else
         last->latch = items[0];
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus rmt_send_bits(void* context, uint32_t pin, const uint8_t* data, uint32_t length, const uint32_t timing[4])
+static int rmt_send_bits(void* context, uint32_t pin, const uint8_t* data, uint32_t length, const uint32_t timing[4])
 {
     Frame* frame;
     (void)context;
     if (g_frame_count == 8U || length > 16U)
     {
         g_stray++;
-        return OS_STATUS_OK;
+        return 0;
     }
     frame = &g_frames[g_frame_count++];
     frame->pin = pin;
@@ -125,7 +125,7 @@ static OsStatus rmt_send_bits(void* context, uint32_t pin, const uint8_t* data, 
     frame->length = length;
     memcpy(frame->timing, timing, sizeof(frame->timing));
     frame->latch = 0U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void rmt_finish(void* context, uint32_t pin)
@@ -184,20 +184,20 @@ int main(void)
     uint32_t i;
 
     l = fopen("arduino_neopixel.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load arduino_neopixel.wasm");
     if (!b.d)
         return 1;
-    ok(hw_gpio_port_set(&gpio) == OS_STATUS_OK && hw_pulse_port_set(&rmt) == OS_STATUS_OK &&
-           hw_gpio_add_pin("gpio18", 18U, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PULSE, 0U) == OS_STATUS_OK &&
-           hw_gpio_add_pin("gpio19", 19U, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PULSE, 0U) == OS_STATUS_OK &&
-           hw_gpio_add_pin("gpio20", 20U, HW_GPIO_CAN_OUTPUT, 0U) == OS_STATUS_OK &&
-           os_output_port_set(&output) == OS_STATUS_OK,
+    ok(hw_gpio_port_set(&gpio) == 0 && hw_pulse_port_set(&rmt) == 0 &&
+           hw_gpio_add_pin("gpio18", 18U, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PULSE, 0U) == 0 &&
+           hw_gpio_add_pin("gpio19", 19U, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PULSE, 0U) == 0 &&
+           hw_gpio_add_pin("gpio20", 20U, HW_GPIO_CAN_OUTPUT, 0U) == 0 &&
+           os_output_port_set(&output) == 0,
        "a board with LED strips on pins 18 and 19 (pulse hardware) and a plain pin 20");
-    ok(os_task_create(&t, b.d, b.n, "_start", "sketch", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+    ok(os_task_create(&t, b.d, b.n, "_start", "sketch", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
        "start the sketch");
     for (i = 0; t && i < 100000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(1U);
     ok(t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_exit_code(t) == 0U, "the sketch ran and exited with 0");
     ok(g_configured[18] == 0x100U && g_configured[19] == 0x100U && g_configured[20] == 0U,

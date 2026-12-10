@@ -70,7 +70,7 @@ static int load(Bin* b)
 static int32_t return_i32(OsTaskHandle t)
 {
     OsValue v;
-    if (os_task_get_return_value(t, &v) != OS_STATUS_OK || v.type != OS_VALUE_TYPE_I32)
+    if (os_task_get_return_value(t, &v) != 0 || v.type != OS_VALUE_TYPE_I32)
         return -1000;
     return (int32_t)v.value.i32;
 }
@@ -98,26 +98,26 @@ int main(void)
     OsTaskHandle t = NULL;
     int files = 0;
     l = fopen(TEST_NAME ".log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     os_processes_add();
     /* Files are there once a file system is mounted (kernel decision 20): an empty tar image. */
     {
         static uint8_t empty_tar[1024];
         static OsFsTar tar;
-        files = os_fs_tar_init(&tar, empty_tar, sizeof(empty_tar)) == OS_STATUS_OK &&
-                os_fs_mount("/", &os_fs_tar_driver, &tar) == OS_STATUS_OK;
+        files = os_fs_tar_init(&tar, empty_tar, sizeof(empty_tar)) == 0 &&
+                os_fs_mount("/", &os_fs_tar_driver, &tar) == 0;
         ok(files, "a file system is mounted");
     }
     printf("build: processes %d, files %d\n", PROCESSES, files);
     ok(load(&b), "load " TEST_NAME ".wasm");
     /* A pin gives programs the gpio driver, so a newer gpio call goes through it. */
-    ok(hw_gpio_add_pin("led", 2U, HW_GPIO_CAN_OUTPUT, 0U) == OS_STATUS_OK, "the gpio driver is there");
+    ok(hw_gpio_add_pin("led", 2U, HW_GPIO_CAN_OUTPUT, 0U) == 0, "the gpio driver is there");
     if (b.d)
     {
         uint32_t i;
         int32_t r;
         OsTaskHandle child;
-        ok(os_task_create(&t, b.d, b.n, NULL, TEST_NAME, 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+        ok(os_task_create(&t, b.d, b.n, NULL, TEST_NAME, 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
            "program importing every 1.8 call, @1.0.0, @1.9.0 and unanswered WASI calls loads");
         for (i = 0U; t && i < 500U && os_task_get_state(t) != OS_TASK_DEAD; ++i)
             os_schedule();
@@ -157,7 +157,7 @@ int main(void)
                 0x0a, 0x09, 0x01, 0x07, 0x00, 0x03, 0x40, 0x0c, 0x00, 0x0b, 0x0b
             };
             OsTaskHandle h = NULL;
-            ok(os_task_spawn(&h, endless, sizeof(endless), NULL, 0U, OS_TASK_PRIORITY_REALTIME, 0U) == OS_STATUS_OK &&
+            ok(os_task_spawn(&h, endless, sizeof(endless), NULL, 0U, OS_TASK_PRIORITY_REALTIME, 0U) == 0 &&
                    h && os_task_get_base_priority(h) == OS_TASK_PRIORITY_REALTIME,
                "the host spawns at priority 20");
             if (h)

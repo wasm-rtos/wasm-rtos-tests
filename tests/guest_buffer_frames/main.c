@@ -108,16 +108,16 @@ int main(void)
     uint8_t bytes[12] = {0};
     uint32_t i;
     l = fopen("guest_buffer_frames.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     wm_set_allocator(fragmented);
     ok(load(&b), "load guest_buffer_frames.wasm");
     if (!b.d)
         return 1;
-    ok(os_output_port_set(&port) == OS_STATUS_OK, "install output port");
-    ok(os_queue_create(&queue, 16U, 1U) == OS_STATUS_OK && queue, "create a queue of 16-byte items");
+    ok(os_output_port_set(&port) == 0, "install output port");
+    ok(os_queue_create(&queue, 16U, 1U) == 0 && queue, "create a queue of 16-byte items");
     os_queue_set_name(queue, "frames");
 
-    ok(os_task_create(&t, b.d, b.n, "_start", "frames", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+    ok(os_task_create(&t, b.d, b.n, "_start", "frames", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
        "create the program");
     if (!t)
         return 1;
@@ -133,14 +133,14 @@ int main(void)
     ok(at != NULL && sscanf(at, "area %u", &area) == 1 && area % FRAME == 0U, "the program says where its buffers are");
 
     /* The host's own access by address, across frames. */
-    ok(os_task_read_memory(t, area + 7U * FRAME - 6U, bytes, 12U) == OS_STATUS_OK && memcmp(bytes, "ACROSS-FRAME", 12U) == 0,
+    ok(os_task_read_memory(t, area + 7U * FRAME - 6U, bytes, 12U) == 0 && memcmp(bytes, "ACROSS-FRAME", 12U) == 0,
        "os_task_read_memory reads across frames");
-    ok(os_task_write_memory(t, area + 8U * FRAME - 3U, (const uint8_t*)"HOSTPUT", 7U) == OS_STATUS_OK,
+    ok(os_task_write_memory(t, area + 8U * FRAME - 3U, (const uint8_t*)"HOSTPUT", 7U) == 0,
        "os_task_write_memory writes across frames");
-    ok(os_task_read_memory(t, 0xFFFFFFF0U, bytes, 12U) == OS_STATUS_OUT_OF_BOUNDS, "an address past the memory is refused");
+    ok(os_task_read_memory(t, 0xFFFFFFF0U, bytes, 12U) == -WM_EFAULT, "an address past the memory is refused");
 
     /* The item goes straight to the waiting program, across frames. */
-    ok(os_queue_send(queue, "from the host!!") == OS_STATUS_OK, "send the program an item");
+    ok(os_queue_send(queue, "from the host!!") == 0, "send the program an item");
     for (i = 0; i < 100U && os_task_get_state(t) != OS_TASK_DEAD; i++)
         os_schedule();
     ok(os_task_get_state(t) == OS_TASK_DEAD && os_task_get_exit_code(t) == 0U, "the program's checks all pass");

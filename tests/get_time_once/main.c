@@ -57,7 +57,7 @@ static int schedule_until_dead(OsTaskHandle task)
     uint32_t i;
     for (i = 0U; i < 10U; ++i)
     {
-        if (os_schedule() != OS_STATUS_OK)
+        if (os_schedule() != 0)
             return 0;
         if (os_task_get_state(task) == OS_TASK_DEAD)
             return 1;
@@ -72,11 +72,11 @@ int main(void)
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
     WasmBinary wasm = {0};
     OsTaskHandle task = NULL;
-    OsStatus status;
+    int status;
     g_log = fopen("get_time_once.log", "w");
     if (!g_log)
         return 1;
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     os_tick(1234U);
     expect(os_get_tick_ms() == 1234U, "host tick advanced to 1234 ms");
     expect(load_wasm(&wasm), "load get_time_once.wasm");
@@ -84,14 +84,14 @@ int main(void)
     {
         status = os_task_create(&task, wasm.bytes, wasm.size, "app_main", "get_time_once",
                                 64U * 1024U, OS_TASK_PRIORITY_NORMAL);
-        expect(status == OS_STATUS_OK && task != NULL, "create get-time task");
+        expect(status == 0 && task != NULL, "create get-time task");
         if (task)
         {
             expect(schedule_until_dead(task), "task reaches DEAD");
             expect(os_task_get_exit_reason(task) == OS_TASK_EXIT_RETURNED,
                    "task returned normally");
             expect(os_task_get_exit_code(task) == 0U, "guest observed 1234 ms");
-            expect(os_task_delete(task) == OS_STATUS_OK, "delete task");
+            expect(os_task_delete(task) == 0, "delete task");
         }
         free(wasm.bytes);
     }

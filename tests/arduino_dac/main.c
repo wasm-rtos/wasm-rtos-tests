@@ -64,48 +64,48 @@ static void note(const char* text)
     }
 }
 
-static OsStatus gpio_configure(void* context, uint32_t pin, uint32_t flags)
+static int gpio_configure(void* context, uint32_t pin, uint32_t flags)
 {
     char text[32];
     (void)context;
     snprintf(text, sizeof(text), "gpio%u:%s ", (unsigned)pin, (flags & HW_GPIO_OUTPUT) ? "out" : "in");
     note(text);
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_write(void* context, uint32_t pin, uint8_t level)
+static int gpio_write(void* context, uint32_t pin, uint8_t level)
 {
     char text[32];
     (void)context;
     snprintf(text, sizeof(text), "set%u=%u ", (unsigned)pin, (unsigned)level);
     note(text);
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_read(void* context, uint32_t pin, uint8_t* out_level)
+static int gpio_read(void* context, uint32_t pin, uint8_t* out_level)
 {
     (void)context;
     (void)pin;
     *out_level = 0U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus dac_start(void* context, uint32_t channel)
+static int dac_start(void* context, uint32_t channel)
 {
     (void)context;
     (void)channel;
     note("on ");
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus dac_write(void* context, uint32_t channel, uint32_t raw)
+static int dac_write(void* context, uint32_t channel, uint32_t raw)
 {
     char text[32];
     (void)context;
     (void)channel;
     snprintf(text, sizeof(text), "dac=%u ", (unsigned)raw);
     note(text);
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void dac_stop(void* context, uint32_t channel)
@@ -130,19 +130,19 @@ int main(void)
     uint32_t i;
 
     l = fopen("arduino_dac.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load arduino_dac.wasm");
     if (!b.d)
         return 1;
-    ok(hw_gpio_port_set(&gpio) == OS_STATUS_OK && hw_gpio_add_pin("gpio25", 25U, HW_GPIO_CAN_ALL, 0U) == OS_STATUS_OK &&
-           hw_dac_port_set(&port) == OS_STATUS_OK && hw_dac_add_channel("gpio25", 1U, &own) == OS_STATUS_OK,
+    ok(hw_gpio_port_set(&gpio) == 0 && hw_gpio_add_pin("gpio25", 25U, HW_GPIO_CAN_ALL, 0U) == 0 &&
+           hw_dac_port_set(&port) == 0 && hw_dac_add_channel("gpio25", 1U, &own) == 0,
        "a board with an 8-bit converter on GPIO 25");
     g_log_length = 0U;
     g_log[0] = '\0';
-    ok(os_task_create(&t, b.d, b.n, "_start", "sketch", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+    ok(os_task_create(&t, b.d, b.n, "_start", "sketch", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
        "start the sketch");
     for (i = 0; t && i < 100000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(10U);
     ok(t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_exit_code(t) == 0U, "the sketch ran and exited with 0");
     ok(strcmp(g_log, expected) == 0,

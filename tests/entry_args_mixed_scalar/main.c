@@ -57,7 +57,7 @@ static int schedule_until_dead(OsTaskHandle task)
     uint32_t i;
     for (i = 0U; i < 10U; ++i)
     {
-        if (os_schedule() != OS_STATUS_OK)
+        if (os_schedule() != 0)
             return 0;
         if (os_task_get_state(task) == OS_TASK_DEAD)
             return 1;
@@ -72,11 +72,11 @@ int main(void)
     WasmBinary wasm = {0};
     OsTaskHandle task = NULL;
     OsValue args[4];
-    OsStatus status;
+    int status;
     g_log = fopen("entry_args_mixed_scalar.log", "w");
     if (!g_log)
         return 1;
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     expect(load_wasm(&wasm), "load entry_args_mixed_scalar.wasm");
     if (wasm.bytes)
     {
@@ -90,13 +90,13 @@ int main(void)
         args[3].value.f64 = 15.0;
         status = os_task_create_with_args(&task, wasm.bytes, wasm.size, "app_main", args, 4U, "entry_args_mixed_scalar",
                                           64U * 1024U, OS_TASK_PRIORITY_NORMAL);
-        expect(status == OS_STATUS_OK && task != NULL, "create task with mixed scalar arguments");
+        expect(status == 0 && task != NULL, "create task with mixed scalar arguments");
         if (task)
         {
             expect(schedule_until_dead(task), "task reaches DEAD");
             expect(os_task_get_exit_reason(task) == OS_TASK_EXIT_RETURNED, "task returned normally");
             expect(os_task_get_exit_code(task) == 37U, "arguments arrived correctly");
-            expect(os_task_delete(task) == OS_STATUS_OK, "delete task");
+            expect(os_task_delete(task) == 0, "delete task");
         }
         free(wasm.bytes);
     }

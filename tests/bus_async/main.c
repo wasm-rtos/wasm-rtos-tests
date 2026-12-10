@@ -55,26 +55,26 @@ static int load(Bin* b)
 static uint32_t g_pin_flags[8];
 static uint8_t g_pin_level[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
 
-static OsStatus gpio_configure(void* context, uint32_t pin, uint32_t flags)
+static int gpio_configure(void* context, uint32_t pin, uint32_t flags)
 {
     (void)context;
     g_pin_flags[pin] = flags;
     g_pin_level[pin] = (flags & HW_GPIO_OUTPUT) && !(flags & HW_GPIO_INIT_HIGH) ? 0U : 1U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_write(void* context, uint32_t pin, uint8_t level)
+static int gpio_write(void* context, uint32_t pin, uint8_t level)
 {
     (void)context;
     g_pin_level[pin] = level;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_read(void* context, uint32_t pin, uint8_t* out_level)
+static int gpio_read(void* context, uint32_t pin, uint8_t* out_level)
 {
     (void)context;
     *out_level = g_pin_level[pin];
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /*
@@ -87,7 +87,7 @@ static uint32_t g_spi_started;
 static uint32_t g_finishes;
 static uint8_t g_cs_low_at_end;
 
-static void spi_complete(OsStatus status)
+static void spi_complete(int status)
 {
     static const uint8_t jedec[3] = { 0xEF, 0x40, 0x18 };
     uint32_t index;
@@ -99,7 +99,7 @@ static void spi_complete(OsStatus status)
     hw_bus_complete(HW_BUS_SPI, 0U, status);
 }
 
-static OsStatus spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
+static int spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
                                 const HwSpiOp* ops, uint32_t count)
 {
     (void)context;
@@ -109,7 +109,7 @@ static OsStatus spi_transaction(void* context, uint32_t bus, uint32_t mode, uint
     g_spi_ops = ops;
     g_spi_count = count;
     g_spi_started++;
-    return OS_STATUS_PENDING;
+    return -WM_EINPROGRESS;
 }
 
 /* Waits for the transfer: here it ends at once. */
@@ -119,12 +119,12 @@ static void spi_finish(void* context, uint32_t bus)
     (void)bus;
     g_finishes++;
     if (g_spi_ops != NULL)
-        spi_complete(OS_STATUS_OK);
+        spi_complete(0);
 }
 
 static const HwI2cOp* g_i2c_ops;
 
-static OsStatus i2c_transaction(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
+static int i2c_transaction(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
                                 const HwI2cOp* ops, uint32_t count)
 {
     (void)context;
@@ -133,7 +133,7 @@ static OsStatus i2c_transaction(void* context, uint32_t bus, uint32_t address, u
     (void)frequency_hz;
     (void)count;
     g_i2c_ops = ops;
-    return OS_STATUS_PENDING;
+    return -WM_EINPROGRESS;
 }
 
 static void i2c_finish(void* context, uint32_t bus)
@@ -155,28 +155,28 @@ static void trace(void* context, const HwBusTrace* record)
 /* A page store in host memory, so programs can be swapped out. */
 static uint8_t g_slots[256][4096];
 
-static OsStatus store_write(void* context, uint32_t slot, const void* frame)
+static int store_write(void* context, uint32_t slot, const void* frame)
 {
     (void)context;
     if (slot >= 256U)
-        return OS_STATUS_OUT_OF_MEMORY;
+        return -WM_ENOMEM;
     memcpy(g_slots[slot], frame, 4096U);
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus store_read(void* context, uint32_t slot, void* frame)
+static int store_read(void* context, uint32_t slot, void* frame)
 {
     (void)context;
     if (slot >= 256U)
-        return OS_STATUS_OUT_OF_MEMORY;
+        return -WM_ENOMEM;
     memcpy(frame, g_slots[slot], 4096U);
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static OsTaskHandle start(Bin* b, const char* entry)
 {
     OsTaskHandle t = NULL;
-    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != 0)
         return NULL;
     return t;
 }
@@ -193,9 +193,9 @@ static int32_t result_of(OsTaskHandle t)
     OsValue v;
     uint32_t i;
     for (i = 0; i < 1000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(1U);
-    if (os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != OS_STATUS_OK)
+    if (os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != 0)
         return -100000;
     return (int32_t)v.value.i32;
 }
@@ -216,15 +216,15 @@ int main(void)
     uint32_t i;
 
     l = fopen("bus_async.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load bus_async.wasm");
     if (!b.d)
         return 1;
-    ok(hw_gpio_port_set(&gpio) == OS_STATUS_OK && hw_gpio_add_pin("cs-a", 5U, HW_GPIO_CAN_ALL, 0U) == OS_STATUS_OK &&
-           hw_gpio_add_pin("cs-b", 6U, HW_GPIO_CAN_ALL, 0U) == OS_STATUS_OK &&
-           hw_spi_port_set(&spi) == OS_STATUS_OK && hw_spi_add_bus("spi0", 0U, 10000000U) == OS_STATUS_OK &&
-           hw_i2c_port_set(&i2c) == OS_STATUS_OK && hw_i2c_add_bus("i2c0", 0U, 400000U) == OS_STATUS_OK &&
-           os_page_store_set(&store) == OS_STATUS_OK,
+    ok(hw_gpio_port_set(&gpio) == 0 && hw_gpio_add_pin("cs-a", 5U, HW_GPIO_CAN_ALL, 0U) == 0 &&
+           hw_gpio_add_pin("cs-b", 6U, HW_GPIO_CAN_ALL, 0U) == 0 &&
+           hw_spi_port_set(&spi) == 0 && hw_spi_add_bus("spi0", 0U, 10000000U) == 0 &&
+           hw_i2c_port_set(&i2c) == 0 && hw_i2c_add_bus("i2c0", 0U, 400000U) == 0 &&
+           os_page_store_set(&store) == 0,
        "a board whose SPI and I2C ports use DMA");
     hw_bus_trace_set(trace, NULL);
 
@@ -239,14 +239,14 @@ int main(void)
     for (i = 0; i < 5U; i++)
         os_schedule();
     ok(os_task_get_run_count(spin) == runs + 5U, "other programs run meanwhile");
-    ok(os_task_swap_out(flash) == OS_STATUS_BUSY, "a program whose memory the port uses is not swapped out");
+    ok(os_task_swap_out(flash) == -WM_EBUSY, "a program whose memory the port uses is not swapped out");
     ok(g_traces == 0U, "nothing is traced before the transfer ends");
 
-    spi_complete(OS_STATUS_OK);
+    spi_complete(0);
     ok(g_cs_low_at_end && os_task_get_state(flash) == OS_TASK_WAITING, "the end is only recorded, as in an interrupt handler");
     os_schedule();
     ok(g_pin_level[5] == 1U && !hw_bus_is_busy(HW_BUS_SPI, 0U), "the next schedule delivers it: chip select up");
-    ok(g_traces == 1U && g_last_trace.task_id == os_task_get_id(flash) && g_last_trace.status == OS_STATUS_OK &&
+    ok(g_traces == 1U && g_last_trace.task_id == os_task_get_id(flash) && g_last_trace.status == 0 &&
            g_last_trace.count == 2U,
        "the trace comes at the end, with the program and the result");
     ok(result_of(flash) == 0xEF4018, "the bytes the port wrote into the program's memory arrive");
@@ -255,7 +255,7 @@ int main(void)
     /* An error at the end reaches the program. */
     flash = start(&b, "app_main_flash");
     run_until_waiting(flash);
-    spi_complete(OS_STATUS_BUS_ERROR);
+    spi_complete(-WM_EBUS);
     ok(result_of(flash) == -24, "a failed transfer gives -WR_EBUS");
     os_task_delete(flash);
 
@@ -263,17 +263,17 @@ int main(void)
     flash = start(&b, "app_main_flash");
     run_until_waiting(flash);
     g_finishes = 0U;
-    ok(os_task_suspend(flash) == OS_STATUS_OK && g_finishes == 1U && !hw_bus_is_busy(HW_BUS_SPI, 0U),
+    ok(os_task_suspend(flash) == 0 && g_finishes == 1U && !hw_bus_is_busy(HW_BUS_SPI, 0U),
        "suspend makes the port finish first");
-    ok(os_task_swap_out(flash) == OS_STATUS_OK, "after that it can be swapped out");
-    ok(os_task_resume(flash) == OS_STATUS_OK && result_of(flash) == 0xEF4018, "on resume the program has its bytes");
+    ok(os_task_swap_out(flash) == 0, "after that it can be swapped out");
+    ok(os_task_resume(flash) == 0 && result_of(flash) == 0xEF4018, "on resume the program has its bytes");
     os_task_delete(flash);
 
     /* Aborting a wait cannot call bytes back: the transfer ends and its result counts. */
     flash = start(&b, "app_main_flash");
     run_until_waiting(flash);
     g_finishes = 0U;
-    ok(os_task_abort_wait(flash) == OS_STATUS_OK && g_finishes == 1U && result_of(flash) == 0xEF4018,
+    ok(os_task_abort_wait(flash) == 0 && g_finishes == 1U && result_of(flash) == 0xEF4018,
        "abort-wait finishes the transfer");
     os_task_delete(flash);
 
@@ -281,7 +281,7 @@ int main(void)
     flash = start(&b, "app_main_flash");
     run_until_waiting(flash);
     g_finishes = 0U;
-    ok(os_task_delete(flash) == OS_STATUS_OK && g_finishes == 1U && g_pin_level[5] == 1U && g_spi_ops == NULL,
+    ok(os_task_delete(flash) == 0 && g_finishes == 1U && g_pin_level[5] == 1U && g_spi_ops == NULL,
        "delete makes the port finish before the memory is freed");
 
     /* A second program on a busy bus waits out the first transfer. */
@@ -294,7 +294,7 @@ int main(void)
     run_until_waiting(second);
     ok(os_task_get_state(second) == OS_TASK_WAITING, "the second program got the bus too");
     ok(g_finishes == 1U && g_spi_started == 1U, "after the port finished the first transfer");
-    spi_complete(OS_STATUS_OK);
+    spi_complete(0);
     ok(result_of(flash) == 0xEF4018 && result_of(second) == 0xEF4018, "both programs have their bytes");
     os_task_delete(flash);
     os_task_delete(second);
@@ -305,7 +305,7 @@ int main(void)
     ok(os_task_get_state(flash) == OS_TASK_WAITING && hw_bus_is_busy(HW_BUS_I2C, 0U), "an I2C transfer in the background");
     g_i2c_ops[1].data[0] = 0x19;
     g_i2c_ops[1].data[1] = 0x80;
-    hw_bus_complete(HW_BUS_I2C, 0U, OS_STATUS_OK);
+    hw_bus_complete(HW_BUS_I2C, 0U, 0);
     ok(result_of(flash) == 0x1980, "its read arrives");
     os_task_delete(flash);
 

@@ -53,7 +53,7 @@ static int load(Bin* b)
 static int32_t return_i32(OsTaskHandle t)
 {
     OsValue v;
-    if (os_task_get_return_value(t, &v) != OS_STATUS_OK || v.type != OS_VALUE_TYPE_I32)
+    if (os_task_get_return_value(t, &v) != 0 || v.type != OS_VALUE_TYPE_I32)
         return -1000;
     return (int32_t)v.value.i32;
 }
@@ -75,7 +75,7 @@ int main(void)
     OsTaskHandle t = NULL;
     uint32_t i;
     l = fopen("proc_kill_orphan.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     os_processes_add();
     ok(load(&b), "load proc_kill_orphan.wasm");
     if (b.d)
@@ -84,7 +84,7 @@ int main(void)
         uint32_t count = 0U;
         uint32_t parent_id = 0U;
         OsTaskHandle orphan = NULL;
-        ok(os_task_create(&t, b.d, b.n, NULL, "parent", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+        ok(os_task_create(&t, b.d, b.n, NULL, "parent", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
            "create parent task");
         parent_id = t ? os_task_get_id(t) : 0U;
         for (i = 0; t && i < 500U && os_task_get_state(t) != OS_TASK_DEAD; i++)

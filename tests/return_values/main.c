@@ -57,7 +57,7 @@ static int schedule_until_dead(OsTaskHandle task)
     uint32_t i;
     for (i = 0U; i < 10U; ++i)
     {
-        if (os_schedule() != OS_STATUS_OK)
+        if (os_schedule() != 0)
             return 0;
         if (os_task_get_state(task) == OS_TASK_DEAD)
             return 1;
@@ -76,7 +76,7 @@ int main(void)
     g_log = fopen("return_values.log", "w");
     if (!g_log)
         return 1;
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     expect(load_wasm(&wasm), "load return_values.wasm");
     if (wasm.bytes)
     {
@@ -84,14 +84,14 @@ int main(void)
         {
             OsTaskHandle task = NULL;
             OsValue value;
-            OsStatus status = os_task_create(&task, wasm.bytes, wasm.size, entries[i], entries[i], 64U * 1024U,
+            int status = os_task_create(&task, wasm.bytes, wasm.size, entries[i], entries[i], 64U * 1024U,
                                              OS_TASK_PRIORITY_NORMAL);
-            expect(status == OS_STATUS_OK && task != NULL, "create typed return task");
+            expect(status == 0 && task != NULL, "create typed return task");
             if (!task)
                 continue;
             expect(schedule_until_dead(task), "typed return task reaches DEAD");
             status = os_task_get_return_value(task, &value);
-            expect(status == OS_STATUS_OK, "read return value");
+            expect(status == 0, "read return value");
             expect(value.type == types[i], "return type matches");
             if (i == 0U)
                 expect(value.value.i32 == 42U, "i32 value");
@@ -106,13 +106,13 @@ int main(void)
                 OsValue values[2];
                 uint32_t count = 0U;
 
-                expect(os_task_get_return_values(task, NULL, 0U, &count) == OS_STATUS_BUFFER_TOO_SMALL && count == 1U,
+                expect(os_task_get_return_values(task, NULL, 0U, &count) == -WM_ETOOLONG && count == 1U,
                        "an empty buffer is too small and reports the count");
-                expect(os_task_get_return_values(task, values, 2U, &count) == OS_STATUS_OK && count == 1U &&
+                expect(os_task_get_return_values(task, values, 2U, &count) == 0 && count == 1U &&
                            values[0].type == types[i],
                        "read every return value");
             }
-            expect(os_task_delete(task) == OS_STATUS_OK, "delete task");
+            expect(os_task_delete(task) == 0, "delete task");
         }
         free(wasm.bytes);
     }

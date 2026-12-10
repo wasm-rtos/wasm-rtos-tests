@@ -58,22 +58,22 @@ int main(void)
     OsTaskHandle task = NULL;
     uint32_t i;
     log_file = fopen("return_code.log", "w");
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     expect(load(&binary), "load return_code.wasm");
     if (binary.data)
     {
         expect(os_task_create(&task, binary.data, binary.size, "app_main", "return_code", 64U * 1024U,
-                              OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK &&
+                              OS_TASK_PRIORITY_NORMAL) == 0 &&
                    task != NULL,
                "create task");
         for (i = 0; task && i < 10U && os_task_get_state(task) != OS_TASK_DEAD; ++i)
-            expect(os_schedule() == OS_STATUS_OK, "schedule task");
+            expect(os_schedule() == 0, "schedule task");
         if (task)
         {
             expect(os_task_get_state(task) == OS_TASK_DEAD, "task reaches DEAD");
             expect(os_task_get_exit_reason(task) == OS_TASK_EXIT_RETURNED, "exit reason is RETURNED");
             expect(os_task_get_exit_code(task) == 42U, "entry return code is preserved");
-            expect(os_task_delete(task) == OS_STATUS_OK, "delete task");
+            expect(os_task_delete(task) == 0, "delete task");
         }
         free(binary.data);
     }

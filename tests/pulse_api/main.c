@@ -50,28 +50,28 @@ static int load(Bin* b)
     return 1;
 }
 
-static OsStatus gpio_configure(void* context, uint32_t pin, uint32_t flags)
+static int gpio_configure(void* context, uint32_t pin, uint32_t flags)
 {
     (void)context;
     (void)pin;
     (void)flags;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_write(void* context, uint32_t pin, uint8_t level)
+static int gpio_write(void* context, uint32_t pin, uint8_t level)
 {
     (void)context;
     (void)pin;
     (void)level;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_read(void* context, uint32_t pin, uint8_t* out_level)
+static int gpio_read(void* context, uint32_t pin, uint8_t* out_level)
 {
     (void)context;
     (void)pin;
     *out_level = 0U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /*
@@ -94,14 +94,14 @@ static uint32_t g_idle;
 static uint32_t g_timeout;
 static uint32_t g_pending_pin = 0xFFFFFFFFU;
 
-static OsStatus rmt_configure(void* context, uint32_t pin, uint32_t flags)
+static int rmt_configure(void* context, uint32_t pin, uint32_t flags)
 {
     (void)context;
     g_configured[pin] = flags | 0x100U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus rmt_send(void* context, uint32_t pin, const uint32_t* items, uint32_t count, uint32_t carrier_hz)
+static int rmt_send(void* context, uint32_t pin, const uint32_t* items, uint32_t count, uint32_t carrier_hz)
 {
     (void)context;
     if (g_sent_count + count <= 128U)
@@ -111,22 +111,22 @@ static OsStatus rmt_send(void* context, uint32_t pin, const uint32_t* items, uin
     }
     g_carrier = carrier_hz;
     if (count <= 2U)
-        return OS_STATUS_OK;
+        return 0;
     g_pending_pin = pin;
-    return OS_STATUS_PENDING;
+    return -WM_EINPROGRESS;
 }
 
-static OsStatus rmt_send_bits(void* context, uint32_t pin, const uint8_t* data, uint32_t length, const uint32_t timing[4])
+static int rmt_send_bits(void* context, uint32_t pin, const uint8_t* data, uint32_t length, const uint32_t timing[4])
 {
     (void)context;
     memcpy(g_bits, data, length < 16U ? length : 16U);
     g_bits_length = length;
     memcpy(g_timing, timing, sizeof(g_timing));
     g_pending_pin = pin;
-    return OS_STATUS_PENDING;
+    return -WM_EINPROGRESS;
 }
 
-static OsStatus rmt_receive(void* context, uint32_t pin, uint32_t* items, uint32_t max, uint32_t idle_ns,
+static int rmt_receive(void* context, uint32_t pin, uint32_t* items, uint32_t max, uint32_t idle_ns,
                             uint32_t timeout_ms, uint32_t* out_count)
 {
     (void)context;
@@ -136,10 +136,10 @@ static OsStatus rmt_receive(void* context, uint32_t pin, uint32_t* items, uint32
     g_idle = idle_ns;
     g_timeout = timeout_ms;
     g_pending_pin = pin;
-    return OS_STATUS_PENDING;
+    return -WM_EINPROGRESS;
 }
 
-static void complete(OsStatus status, uint32_t count)
+static void complete(int status, uint32_t count)
 {
     uint32_t pin = g_pending_pin;
     g_pending_pin = 0xFFFFFFFFU;
@@ -153,7 +153,7 @@ static void rmt_finish(void* context, uint32_t pin)
     (void)context;
     g_finishes++;
     if (g_pending_pin == pin)
-        complete(g_capture != NULL ? OS_STATUS_ABORTED : OS_STATUS_OK, 0U);
+        complete(g_capture != NULL ? -WM_EABORTED : 0, 0U);
 }
 
 static void rmt_release(void* context, uint32_t pin)
@@ -198,9 +198,9 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     OsValue v;
     int32_t result = -100000;
     for (uint32_t i = 0; t && i < 1000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(1U);
-    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == OS_STATUS_OK)
+    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == 0)
         result = (int32_t)v.value.i32;
     printf("     %s returned %d\n", entry, (int)result);
     if (t)
@@ -221,18 +221,18 @@ int main(void)
     uint32_t count;
 
     l = fopen("pulse_api.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load pulse_api.wasm");
     if (!b.d)
         return 1;
-    ok(hw_gpio_port_set(&gpio) == OS_STATUS_OK &&
-           hw_gpio_add_pin("strip", 18U, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PULSE, 0U) == OS_STATUS_OK &&
-           hw_gpio_add_pin("ir-in", 19U, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULSE, 0U) == OS_STATUS_OK &&
-           hw_gpio_add_pin("ir-out", 20U, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PULSE, 0U) == OS_STATUS_OK &&
-           hw_gpio_add_pin("led", 2U, HW_GPIO_CAN_OUTPUT, 0U) == OS_STATUS_OK,
+    ok(hw_gpio_port_set(&gpio) == 0 &&
+           hw_gpio_add_pin("strip", 18U, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PULSE, 0U) == 0 &&
+           hw_gpio_add_pin("ir-in", 19U, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULSE, 0U) == 0 &&
+           hw_gpio_add_pin("ir-out", 20U, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PULSE, 0U) == 0 &&
+           hw_gpio_add_pin("led", 2U, HW_GPIO_CAN_OUTPUT, 0U) == 0,
        "pins: an LED strip, an infrared receiver and LED with pulse hardware, a plain LED");
     ok(finish(start(&b, "app_main_try"), "app_main_try") == -13, "without a port pulse-open returns -WR_EUNSUPPORTED");
-    ok(hw_pulse_port_set(&broken) == OS_STATUS_INVALID_ARGUMENT && hw_pulse_port_set(&rmt) == OS_STATUS_OK,
+    ok(hw_pulse_port_set(&broken) == -WM_EINVAL && hw_pulse_port_set(&rmt) == 0,
        "a port needs configure, send, finish and release");
 
     t = start(&b, "app_main_strip");
@@ -242,7 +242,7 @@ int main(void)
     ok(g_timing[0] == 400U && g_timing[1] == 850U && g_timing[2] == 800U && g_timing[3] == 450U,
        "with the addressable LED bit timings");
     ok(g_configured[18] == 0x100U, "the strip pin is configured as an output, idle low");
-    complete(OS_STATUS_OK, 0U);
+    complete(0, 0U);
     ok(finish(t, "app_main_strip") == 0, "then the latch: a short train done at once");
     ok(g_sent_count == 1U && g_sent[0] == 80000U, "the latch is 80 us low");
     ok(g_released == 1U, "the channel is released when the program ends");
@@ -253,7 +253,7 @@ int main(void)
     ok(g_sent_count == 67U && g_carrier == 38000U && g_sent[0] == (HW_PULSE_HIGH | 9000000U) &&
            g_sent[1] == 4500000U && g_sent[66] == (HW_PULSE_HIGH | 562500U),
        "a NEC frame: 67 items on a 38 kHz carrier");
-    complete(OS_STATUS_OK, 0U);
+    complete(0, 0U);
     ok(finish(t, "app_main_ir_send") == 0, "sent");
 
     t = start(&b, "app_main_ir_receive");
@@ -262,24 +262,24 @@ int main(void)
        "the receiver captures into the program's buffer, up to 10 ms of silence");
     ok(g_configured[19] == (HW_PULSE_RECEIVE | 0x100U), "the receiver pin is configured to capture");
     count = nec_capture(g_capture, 0x04, 0x08);
-    complete(OS_STATUS_OK, count);
+    complete(0, count);
     ok(finish(t, "app_main_ir_receive") == 0x0408, "a remote's frame is captured and decoded: address 4, command 8");
 
     t = start(&b, "app_main_ir_receive");
     run_until_waiting(t);
-    complete(OS_STATUS_TIMEOUT, 0U);
+    complete(-WM_ETIMEOUT, 0U);
     ok(finish(t, "app_main_ir_receive") == -7, "no remote pressed: -WR_ETIMEOUT");
 
     t = start(&b, "app_main_ir_receive");
     run_until_waiting(t);
     count = nec_capture(g_capture, 0x04, 0x08);
-    complete(OS_STATUS_OK, 200U);
+    complete(0, 200U);
     ok(finish(t, "app_main_ir_receive") == 0x0408, "a port reporting more items than the buffer holds is cut to the buffer");
 
     t = start(&b, "app_main_ir_receive");
     run_until_waiting(t);
     g_finishes = 0U;
-    ok(os_task_delete(t) == OS_STATUS_OK && g_finishes == 1U && g_capture == NULL,
+    ok(os_task_delete(t) == 0 && g_finishes == 1U && g_capture == NULL,
        "deleting a program that captures makes the port stop before its memory goes");
 
     ok(finish(start(&b, "app_main_errors"), "app_main_errors") == 0,

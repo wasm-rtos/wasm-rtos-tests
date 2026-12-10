@@ -31,23 +31,23 @@ typedef struct
     uint32_t writes;
 } Mem;
 
-static OsStatus mem_write(void* context, uint32_t slot, const void* frame)
+static int mem_write(void* context, uint32_t slot, const void* frame)
 {
     Mem* m = (Mem*)context;
     if (slot >= m->slots)
-        return OS_STATUS_ERROR;
+        return -WM_EIO;
     memcpy(m->frames[slot], frame, FRAME);
     ++m->writes;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus mem_read(void* context, uint32_t slot, void* frame)
+static int mem_read(void* context, uint32_t slot, void* frame)
 {
     Mem* m = (Mem*)context;
     if (slot >= m->slots)
-        return OS_STATUS_ERROR;
+        return -WM_EIO;
     memcpy(frame, m->frames[slot], FRAME);
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static uint8_t* g_bytes;
@@ -94,11 +94,11 @@ static int32_t run_once(Mem* slow, uint32_t* slow_writes)
     OsTaskHandle t = NULL;
     OsValue v;
     uint32_t before = slow->writes;
-    if (os_task_create(&t, g_bytes, g_size, "app_main", "page_compressed", 8192U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create(&t, g_bytes, g_size, "app_main", "page_compressed", 8192U, OS_TASK_PRIORITY_NORMAL) != 0)
         return -1;
     for (int i = 0; i < 4000 && os_task_get_state(t) != OS_TASK_DEAD; i++)
     {
-        for (int s = 0; s < 8 && os_schedule() == OS_STATUS_OK; s++)
+        for (int s = 0; s < 8 && os_schedule() == 0; s++)
             ;
         os_tick(1U);
     }
@@ -139,7 +139,7 @@ int main(void)
         static uint8_t frame[FRAME], back[FRAME];
         uint32_t seed = 7u, fits = 0, refused = 0, wrong = 0;
         os_init(g_parts, WM_COUNT(g_parts));
-        ok(os_page_store_compressed(&packed_store, region, sizeof(region)) == OS_STATUS_OK, "make a compressed store");
+        ok(os_page_store_compressed(&packed_store, region, sizeof(region)) == 0, "make a compressed store");
         for (uint32_t k = 0; k < 300u; k++)
         {
             uint32_t reuse = k % 10u, word = 0;
@@ -151,15 +151,15 @@ int main(void)
                     word = reuse == 9u ? 0xDEADBEEFu : seed ^ (seed >> (k % 7u * 4u));
                 memcpy(frame + i * 4u, &word, 4u);
             }
-            OsStatus status = packed_store.write(packed_store.context, k, frame);
-            if (status == OS_STATUS_OK)
+            int status = packed_store.write(packed_store.context, k, frame);
+            if (status == 0)
             {
                 ++fits;
                 memset(back, 0x55, sizeof(back));
-                if (packed_store.read(packed_store.context, k, back) != OS_STATUS_OK || memcmp(back, frame, FRAME) != 0)
+                if (packed_store.read(packed_store.context, k, back) != 0 || memcmp(back, frame, FRAME) != 0)
                     ++wrong;
             }
-            else if (status == OS_STATUS_BUFFER_TOO_SMALL)
+            else if (status == -WM_ETOOLONG)
                 ++refused;
             else
                 ++wrong;
@@ -174,21 +174,21 @@ int main(void)
 
     /* The slow store alone, to compare. */
     os_init(g_parts, WM_COUNT(g_parts));
-    ok(os_page_store_set(&slow_store) == OS_STATUS_OK, "a slow store with 32 KB of RAM for frames");
+    ok(os_page_store_set(&slow_store) == 0, "a slow store with 32 KB of RAM for frames");
     ok(run_once(&slow, &plain_writes) == want && plain_writes > 0U, "the program runs through the slow store alone");
     os_shutdown();
 
     os_init(g_parts, WM_COUNT(g_parts));
-    ok(os_page_store_set(&slow_store) == OS_STATUS_OK, "the slow store again");
-    ok(os_page_store_compressed(&packed_store, region, sizeof(region)) == OS_STATUS_OK &&
-           os_page_store_add(&packed_store, 5U) == OS_STATUS_OK,
+    ok(os_page_store_set(&slow_store) == 0, "the slow store again");
+    ok(os_page_store_compressed(&packed_store, region, sizeof(region)) == 0 &&
+           os_page_store_add(&packed_store, 5U) == 0,
        "a compressed store of 256 KB above it, at priority 5");
-    ok(os_page_store_compressed(&packed_store, region, 16U) == OS_STATUS_INVALID_ARGUMENT, "too small a region is refused");
+    ok(os_page_store_compressed(&packed_store, region, 16U) == -WM_EINVAL, "too small a region is refused");
     ok(run_once(&slow, &packed_writes) == want, "with it, the program's result is the same");
     printf("slow store writes: %u alone, %u under the compressed store\n", plain_writes, packed_writes);
     ok(packed_writes * 4U < plain_writes, "the slow store writes less than a quarter as often");
     ok(packed_writes > 0U, "frames of random words, which do not compress, still go to the slow store");
-    ok(os_page_get_store_stats(&packed_store, &stats) == OS_STATUS_OK && stats.used_slots == 0U,
+    ok(os_page_get_store_stats(&packed_store, &stats) == 0 && stats.used_slots == 0U,
        "when the program ends, its compressed frames are let go");
     ok(run_once(&slow, &again_writes) == want && again_writes <= packed_writes + packed_writes / 4U + 2U,
        "a second run fits as the first did: nothing of the first is held");

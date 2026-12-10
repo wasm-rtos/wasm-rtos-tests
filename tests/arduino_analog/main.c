@@ -52,38 +52,38 @@ static int load(Bin* b)
 }
 
 /* The board: a 12-bit potentiometer on "a0" at 3/4, the LED on pin 2 and a buzzer on pin 5 with PWM, "uart1". */
-static OsStatus adc_read(void* context, uint32_t channel, uint32_t* out_raw)
+static int adc_read(void* context, uint32_t channel, uint32_t* out_raw)
 {
     (void)context;
     (void)channel;
     *out_raw = 3071U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_configure(void* context, uint32_t pin, uint32_t flags)
+static int gpio_configure(void* context, uint32_t pin, uint32_t flags)
 {
     (void)context;
     (void)pin;
     (void)flags;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static uint8_t g_led_level = 9;
 
-static OsStatus gpio_write(void* context, uint32_t pin, uint8_t level)
+static int gpio_write(void* context, uint32_t pin, uint8_t level)
 {
     (void)context;
     if (pin == 2U)
         g_led_level = level;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_read(void* context, uint32_t pin, uint8_t* out_level)
+static int gpio_read(void* context, uint32_t pin, uint8_t* out_level)
 {
     (void)context;
     (void)pin;
     *out_level = 0U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /* What the LED and the buzzer did, in order. */
@@ -95,28 +95,28 @@ static void note(const char* format, uint32_t pin, uint32_t value)
     snprintf(g_events + used, sizeof(g_events) - used, format, (unsigned)pin, (unsigned)value);
 }
 
-static OsStatus pwm_start(void* context, uint32_t pin, uint32_t frequency_hz, uint32_t duty, uint32_t* out_frequency_hz)
+static int pwm_start(void* context, uint32_t pin, uint32_t frequency_hz, uint32_t duty, uint32_t* out_frequency_hz)
 {
     (void)context;
     (void)duty;
     note("start %u@%u ", pin, frequency_hz);
     *out_frequency_hz = frequency_hz;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus pwm_set_duty(void* context, uint32_t pin, uint32_t duty)
+static int pwm_set_duty(void* context, uint32_t pin, uint32_t duty)
 {
     (void)context;
     note("duty %u=%u ", pin, duty);
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus pwm_set_frequency(void* context, uint32_t pin, uint32_t frequency_hz, uint32_t* out_frequency_hz)
+static int pwm_set_frequency(void* context, uint32_t pin, uint32_t frequency_hz, uint32_t* out_frequency_hz)
 {
     (void)context;
     note("freq %u=%u ", pin, frequency_hz);
     *out_frequency_hz = frequency_hz;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void pwm_stop(void* context, uint32_t pin)
@@ -128,17 +128,17 @@ static void pwm_stop(void* context, uint32_t pin)
 static uint32_t g_uart_format;
 static char g_uart_sent[32];
 
-static OsStatus uart_configure(void* context, uint32_t uart, uint32_t baud, uint32_t format, uint32_t* out_baud)
+static int uart_configure(void* context, uint32_t uart, uint32_t baud, uint32_t format, uint32_t* out_baud)
 {
     (void)context;
     (void)uart;
     g_uart_format = format;
     *out_baud = baud;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /* The peer answers a whole line at once. */
-static OsStatus uart_write(void* context, uint32_t uart, const uint8_t* data, uint32_t size, uint32_t* out_written)
+static int uart_write(void* context, uint32_t uart, const uint8_t* data, uint32_t size, uint32_t* out_written)
 {
     static const uint8_t pong[] = "pong\n";
     (void)context;
@@ -146,7 +146,7 @@ static OsStatus uart_write(void* context, uint32_t uart, const uint8_t* data, ui
     *out_written = size;
     if (memchr(data, '\n', size) != NULL)
         hw_uart_receive(uart, pong, sizeof(pong) - 1U);
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static char g_output[256];
@@ -177,19 +177,19 @@ int main(void)
     uint32_t i;
 
     l = fopen("arduino_analog.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load arduino_analog.wasm");
     if (!b.d)
         return 1;
-    ok(hw_adc_port_set(&adc) == OS_STATUS_OK && hw_adc_add_channel("a0", 0U, &pot) == OS_STATUS_OK &&
-           hw_gpio_port_set(&gpio) == OS_STATUS_OK && hw_gpio_add_pin("led", 2U, HW_GPIO_CAN_ALL, 0U) == OS_STATUS_OK &&
-           hw_gpio_add_pin("gpio5", 5U, HW_GPIO_CAN_ALL, 0U) == OS_STATUS_OK && hw_pwm_port_set(&pwm) == OS_STATUS_OK &&
-           hw_uart_port_set(&uart) == OS_STATUS_OK && hw_uart_add("uart1", 1U, 0U) == OS_STATUS_OK &&
-           os_output_port_set(&output) == OS_STATUS_OK,
+    ok(hw_adc_port_set(&adc) == 0 && hw_adc_add_channel("a0", 0U, &pot) == 0 &&
+           hw_gpio_port_set(&gpio) == 0 && hw_gpio_add_pin("led", 2U, HW_GPIO_CAN_ALL, 0U) == 0 &&
+           hw_gpio_add_pin("gpio5", 5U, HW_GPIO_CAN_ALL, 0U) == 0 && hw_pwm_port_set(&pwm) == 0 &&
+           hw_uart_port_set(&uart) == 0 && hw_uart_add("uart1", 1U, 0U) == 0 &&
+           os_output_port_set(&output) == 0,
        "a board with a potentiometer, PWM pins and a serial port");
-    ok(os_task_create(&t, b.d, b.n, "_start", "sketch", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK, "start the sketch");
+    ok(os_task_create(&t, b.d, b.n, "_start", "sketch", 65536U, OS_TASK_PRIORITY_NORMAL) == 0, "start the sketch");
     for (i = 0; i < 100000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(1U);
     ok(os_task_get_state(t) == OS_TASK_DEAD && os_task_get_exit_code(t) == 0U, "the sketch got its reply and exited with 0");
     ok(strcmp(g_output, "767\r\n3071\r\n3071\r\nreply pong\r\n") == 0,

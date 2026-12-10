@@ -80,7 +80,7 @@ int main(void)
 {
     WasmBinary wasm;
     OsTaskHandle task = NULL;
-    OsStatus status;
+    int status;
 
     g_log = fopen("empty_start.log", "w");
     if (g_log == NULL)
@@ -88,23 +88,23 @@ int main(void)
         return 1;
     }
 
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
 
     if (load_wasm(&wasm))
     {
         status = os_task_create(&task, wasm.bytes, wasm.size, "app_main", "empty_start", 64U * 1024U,
                                 OS_TASK_PRIORITY_NORMAL);
-        expect(status == OS_STATUS_OK && task != NULL, "create empty task");
+        expect(status == 0 && task != NULL, "create empty task");
 
         if (task != NULL)
         {
             expect(os_task_get_state(task) == OS_TASK_READY, "task starts READY");
-            expect(os_schedule() == OS_STATUS_OK, "schedule empty task");
+            expect(os_schedule() == 0, "schedule empty task");
             expect(os_task_get_state(task) == OS_TASK_DEAD, "task becomes DEAD");
             expect(os_task_get_exit_reason(task) == OS_TASK_EXIT_RETURNED, "exit reason is RETURNED");
             expect(os_task_get_exit_code(task) == 0U, "exit code is zero");
             expect(os_task_get_run_count(task) == 1U, "task ran once");
-            expect(os_task_delete(task) == OS_STATUS_OK, "delete empty task");
+            expect(os_task_delete(task) == 0, "delete empty task");
         }
 
         free(wasm.bytes);

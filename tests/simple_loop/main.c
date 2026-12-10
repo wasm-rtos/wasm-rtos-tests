@@ -53,22 +53,22 @@ int main(void)
     OsTaskHandle task = NULL;
     uint32_t i;
     log_file = fopen("simple_loop.log", "w");
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     expect(load(&binary), "load simple_loop.wasm");
     if (binary.data)
     {
         expect(os_task_create(&task, binary.data, binary.size, "app_main", "simple_loop", 64U * 1024U,
-                              OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK &&
+                              OS_TASK_PRIORITY_NORMAL) == 0 &&
                    task != NULL,
                "create loop task");
         for (i = 0; task && i < 1000U && os_task_get_state(task) != OS_TASK_DEAD; ++i)
-            expect(os_schedule() == OS_STATUS_OK, "run scheduler slice");
+            expect(os_schedule() == 0, "run scheduler slice");
         if (task)
         {
             expect(os_task_get_state(task) == OS_TASK_DEAD, "finite loop reaches DEAD");
             expect(os_task_get_exit_reason(task) == OS_TASK_EXIT_RETURNED, "finite loop returned normally");
             expect(os_task_get_exit_code(task) == 0U, "finite loop returned zero");
-            expect(os_task_delete(task) == OS_STATUS_OK, "delete loop task");
+            expect(os_task_delete(task) == 0, "delete loop task");
         }
         free(binary.data);
     }

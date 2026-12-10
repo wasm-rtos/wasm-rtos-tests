@@ -56,17 +56,17 @@ int main(void)
     Bin b = {0};
     OsTaskHandle t = NULL;
     l = fopen("proc_disabled.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     {
         static const uint8_t empty[] = {0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00};
-        ok(os_task_spawn(&t, empty, sizeof(empty), NULL, 0U, 0U, 0U) == OS_STATUS_UNSUPPORTED && !t,
+        ok(os_task_spawn(&t, empty, sizeof(empty), NULL, 0U, 0U, 0U) == -WM_EUNSUPPORTED && !t,
            "without os_processes_add the host cannot spawn");
     }
     ok(load(&b), "load proc_disabled.wasm");
     if (b.d)
     {
         uint32_t i;
-        ok(os_task_create(&t, b.d, b.n, NULL, "proc_disabled", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+        ok(os_task_create(&t, b.d, b.n, NULL, "proc_disabled", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
            "program that imports spawn still loads");
         for (i = 0U; t && i < 50U && os_task_get_state(t) != OS_TASK_DEAD; ++i)
             os_schedule();

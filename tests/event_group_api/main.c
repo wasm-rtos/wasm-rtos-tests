@@ -60,7 +60,7 @@ static int load_wasm(WasmBinary* binary)
     return 1;
 }
 
-static OsStatus create_task(
+static int create_task(
     OsTaskHandle* out_task,
     WasmBinary* wasm,
     const char* entry,
@@ -95,21 +95,21 @@ int main(void)
         return 1;
     }
 
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     expect(load_wasm(&wasm), "load event group test module");
-    expect(os_event_group_create(&event_group) == OS_STATUS_OK &&
+    expect(os_event_group_create(&event_group) == 0 &&
                event_group != NULL,
            "create event group");
     event_group_id = os_event_group_get_id(event_group);
     expect(os_event_group_find_by_id(event_group_id) == event_group && os_event_group_find_by_id(0U) == NULL,
            "find event group by id");
-    expect(os_event_group_set_name(event_group, "e") == OS_STATUS_OK, "name the event group");
+    expect(os_event_group_set_name(event_group, "e") == 0, "name the event group");
 
     if (wasm.bytes != NULL && event_group != NULL)
     {
-        expect(create_task(&waiter, &wasm, "app_main_wait_all", "wait_all") == OS_STATUS_OK,
+        expect(create_task(&waiter, &wasm, "app_main_wait_all", "wait_all") == 0,
                "create wait-all task");
-        expect(os_schedule() == OS_STATUS_OK, "event waiter blocks");
+        expect(os_schedule() == 0, "event waiter blocks");
         expect(os_task_get_state(waiter) == OS_TASK_WAITING,
                "wait-all task enters WAITING");
 
@@ -126,23 +126,23 @@ int main(void)
         expect(os_task_get_last_wait_value(waiter) == 0x3U,
                "waiter receives pre-clear bit snapshot");
 
-        expect(os_schedule() == OS_STATUS_OK, "event waiter resumes");
+        expect(os_schedule() == 0, "event waiter resumes");
         expect(os_task_get_state(waiter) == OS_TASK_DEAD &&
                    os_task_get_exit_code(waiter) == 0x3U,
                "WASM wait returns matched event bits");
 
-        expect(create_task(&timeout, &wasm, "app_main_timeout", "event_timeout") == OS_STATUS_OK,
+        expect(create_task(&timeout, &wasm, "app_main_timeout", "event_timeout") == 0,
                "create event timeout task");
-        expect(os_schedule() == OS_STATUS_OK, "event timeout task blocks");
+        expect(os_schedule() == 0, "event timeout task blocks");
         os_tick(4U);
         expect(os_task_get_state(timeout) == OS_TASK_WAITING,
                "event task remains blocked before deadline");
         os_tick(1U);
         expect(os_task_get_state(timeout) == OS_TASK_READY,
                "event task wakes at deadline");
-        expect(os_task_get_last_wait_status(timeout) == OS_STATUS_TIMEOUT,
+        expect(os_task_get_last_wait_status(timeout) == -WM_ETIMEOUT,
                "event timeout status is recorded");
-        expect(os_schedule() == OS_STATUS_OK, "event timeout task resumes");
+        expect(os_schedule() == 0, "event timeout task resumes");
         expect(os_task_get_exit_code(timeout) == (uint32_t)-WR_ETIMEOUT,
                "timed-out wait returns -WR_ETIMEOUT");
 
@@ -155,17 +155,17 @@ int main(void)
 
         {
             OsTaskHandle bits = NULL;
-            expect(create_task(&bits, &wasm, "app_main_bits", "event_bits") == OS_STATUS_OK,
+            expect(create_task(&bits, &wasm, "app_main_bits", "event_bits") == 0,
                    "create a task that sets and clears bits");
-            expect(os_schedule() == OS_STATUS_OK && os_task_get_state(bits) == OS_TASK_DEAD &&
+            expect(os_schedule() == 0 && os_task_get_state(bits) == OS_TASK_DEAD &&
                        os_task_get_exit_code(bits) == 0U,
                    "guest set, get, try-wait and clear behave");
             expect(os_event_group_get_bits(event_group) == 0U, "guest left no bits set");
-            expect(os_task_delete(bits) == OS_STATUS_OK, "delete bits task");
+            expect(os_task_delete(bits) == 0, "delete bits task");
         }
 
-        expect(os_task_delete(waiter) == OS_STATUS_OK, "delete event waiter");
-        expect(os_task_delete(timeout) == OS_STATUS_OK,
+        expect(os_task_delete(waiter) == 0, "delete event waiter");
+        expect(os_task_delete(timeout) == 0,
                "delete event timeout task");
     }
 

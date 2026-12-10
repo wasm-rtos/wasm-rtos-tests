@@ -103,7 +103,7 @@ static uint32_t run_program(Bin* b, const char* name)
     OsTaskHandle t = NULL;
     uint32_t i;
     uint32_t code = 999U;
-    ok(os_task_create(&t, b->d, b->n, NULL, name, 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+    ok(os_task_create(&t, b->d, b->n, NULL, name, 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
        "create WASI program");
     for (i = 0; t && i < 200U && os_task_get_state(t) != OS_TASK_DEAD; i++)
         os_schedule();
@@ -129,11 +129,11 @@ int main(void)
     OsFsTar main_tar;
     OsFsTar extra_tar;
     l = fopen("fs_readdir.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
-    ok(os_fs_tar_init(&main_tar, main_image, build_main_image(main_image)) == OS_STATUS_OK, "main image is valid");
-    ok(os_fs_tar_init(&extra_tar, extra_image, build_extra_image(extra_image)) == OS_STATUS_OK, "extra image is valid");
-    ok(os_fs_mount("/", &os_fs_tar_driver, &main_tar) == OS_STATUS_OK, "mount main image at /");
-    ok(os_fs_mount("/extra", &os_fs_tar_driver, &extra_tar) == OS_STATUS_OK, "mount extra image at /extra");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
+    ok(os_fs_tar_init(&main_tar, main_image, build_main_image(main_image)) == 0, "main image is valid");
+    ok(os_fs_tar_init(&extra_tar, extra_image, build_extra_image(extra_image)) == 0, "extra image is valid");
+    ok(os_fs_mount("/", &os_fs_tar_driver, &main_tar) == 0, "mount main image at /");
+    ok(os_fs_mount("/extra", &os_fs_tar_driver, &extra_tar) == 0, "mount extra image at /extra");
     ok(load(&b), "load fs_readdir.wasm");
     if (b.d)
     {

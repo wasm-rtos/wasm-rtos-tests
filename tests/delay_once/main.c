@@ -80,7 +80,7 @@ static int schedule_until_dead(OsTaskHandle task)
 
     for (iteration = 0U; iteration < 10U; ++iteration)
     {
-        if (os_schedule() != OS_STATUS_OK)
+        if (os_schedule() != 0)
         {
             return 0;
         }
@@ -100,7 +100,7 @@ int main(void)
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
     WasmBinary wasm;
     OsTaskHandle task = NULL;
-    OsStatus status;
+    int status;
 
     g_log = fopen("delay_once.log", "w");
     if (g_log == NULL)
@@ -108,17 +108,17 @@ int main(void)
         return 1;
     }
 
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
 
     if (load_wasm(&wasm))
     {
         status = os_task_create(&task, wasm.bytes, wasm.size, "app_main", "delay_once", 64U * 1024U,
                                 OS_TASK_PRIORITY_NORMAL);
-        expect(status == OS_STATUS_OK && task != NULL, "create delay task");
+        expect(status == 0 && task != NULL, "create delay task");
 
         if (task != NULL)
         {
-            expect(os_schedule() == OS_STATUS_OK, "run task until os_task_delay_ms");
+            expect(os_schedule() == 0, "run task until os_task_delay_ms");
             expect(os_task_get_state(task) == OS_TASK_WAITING, "delay places task in WAITING");
             expect(os_get_waiting_task_count() == 1U, "waiting counter increments");
 
@@ -132,7 +132,7 @@ int main(void)
             expect(schedule_until_dead(task), "resumed task reaches DEAD");
             expect(os_task_get_exit_reason(task) == OS_TASK_EXIT_RETURNED, "task returned normally");
             expect(os_task_get_exit_code(task) == 0U, "task returned zero");
-            expect(os_task_delete(task) == OS_STATUS_OK, "delete completed task");
+            expect(os_task_delete(task) == 0, "delete completed task");
         }
 
         free(wasm.bytes);

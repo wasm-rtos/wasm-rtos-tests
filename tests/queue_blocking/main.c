@@ -60,7 +60,7 @@ static int load_wasm(WasmBinary* binary)
     return 1;
 }
 
-static OsStatus create_task(
+static int create_task(
     OsTaskHandle* out_task,
     WasmBinary* wasm,
     const char* entry,
@@ -91,7 +91,7 @@ static void delete_task(OsTaskHandle* task)
 {
     if (*task != NULL)
     {
-        expect(os_task_delete(*task) == OS_STATUS_OK, "delete queue task");
+        expect(os_task_delete(*task) == 0, "delete queue task");
         *task = NULL;
     }
 }
@@ -114,35 +114,35 @@ int main(void)
         return 1;
     }
 
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     expect(load_wasm(&wasm), "load blocking queue test module");
 
-    expect(os_queue_create(&queue, sizeof(uint32_t), 1U) == OS_STATUS_OK,
+    expect(os_queue_create(&queue, sizeof(uint32_t), 1U) == 0,
            "create direct-handoff queue");
     os_queue_set_name(queue, "q");
     expect(create_task(&first_task, &wasm, "app_main_receive", "high_receiver",
-                       0U, 0U, OS_TASK_PRIORITY_HIGH) == OS_STATUS_OK,
+                       0U, 0U, OS_TASK_PRIORITY_HIGH) == 0,
            "create high-priority receiver");
-    expect(os_schedule() == OS_STATUS_OK, "empty queue blocks receiver");
+    expect(os_schedule() == 0, "empty queue blocks receiver");
     expect(os_task_get_state(first_task) == OS_TASK_WAITING,
            "receiver enters WAITING");
     expect(create_task(&second_task, &wasm, "app_main_send", "low_sender",
-                       42U, 1U, OS_TASK_PRIORITY_LOW) == OS_STATUS_OK,
+                       42U, 1U, OS_TASK_PRIORITY_LOW) == 0,
            "create low-priority sender");
-    expect(os_schedule() == OS_STATUS_OK, "sender directly hands off item");
+    expect(os_schedule() == 0, "sender directly hands off item");
     expect(os_task_get_state(first_task) == OS_TASK_READY,
            "handoff wakes receiver");
     expect(os_task_get_state(second_task) == OS_TASK_READY,
            "higher-priority wake preempts sender");
     expect(os_queue_get_count(queue) == 0U,
            "direct handoff does not consume queue storage");
-    expect(os_schedule() == OS_STATUS_OK, "high-priority receiver resumes first");
+    expect(os_schedule() == 0, "high-priority receiver resumes first");
     expect(os_task_get_state(first_task) == OS_TASK_DEAD &&
                os_task_get_exit_code(first_task) == 42U,
            "blocked receive returns handed-off value");
-    expect(os_schedule() == OS_STATUS_OK, "preempted sender finishes");
+    expect(os_schedule() == 0, "preempted sender finishes");
     expect(os_task_get_state(second_task) == OS_TASK_DEAD &&
-               os_task_get_exit_code(second_task) == OS_STATUS_OK,
+               os_task_get_exit_code(second_task) == 0,
            "blocked-send import returns success");
     delete_task(&first_task);
     delete_task(&second_task);
@@ -151,64 +151,64 @@ int main(void)
 
     first = 10U;
     second = 20U;
-    expect(os_queue_create(&queue, sizeof(uint32_t), 1U) == OS_STATUS_OK,
+    expect(os_queue_create(&queue, sizeof(uint32_t), 1U) == 0,
            "create full-queue scenario");
     os_queue_set_name(queue, "q");
-    expect(os_queue_send(queue, &first) == OS_STATUS_OK,
+    expect(os_queue_send(queue, &first) == 0,
            "fill queue before blocking sender");
     expect(create_task(&first_task, &wasm, "app_main_send", "high_sender",
-                       second, 1U, OS_TASK_PRIORITY_HIGH) == OS_STATUS_OK,
+                       second, 1U, OS_TASK_PRIORITY_HIGH) == 0,
            "create high-priority blocked sender");
-    expect(os_schedule() == OS_STATUS_OK, "full queue blocks sender");
+    expect(os_schedule() == 0, "full queue blocks sender");
     expect(os_task_get_state(first_task) == OS_TASK_WAITING,
            "sender enters WAITING");
     expect(create_task(&second_task, &wasm, "app_main_receive", "low_receiver",
-                       0U, 0U, OS_TASK_PRIORITY_LOW) == OS_STATUS_OK,
+                       0U, 0U, OS_TASK_PRIORITY_LOW) == 0,
            "create low-priority receiver");
-    expect(os_schedule() == OS_STATUS_OK, "receiver frees queue slot");
+    expect(os_schedule() == 0, "receiver frees queue slot");
     expect(os_task_get_state(first_task) == OS_TASK_READY,
            "freed slot wakes blocked sender");
     expect(os_task_get_state(second_task) == OS_TASK_READY,
            "woken sender preempts lower-priority receiver");
     expect(os_queue_get_count(queue) == 1U,
            "blocked sender fills newly freed slot");
-    expect(os_schedule() == OS_STATUS_OK, "high-priority sender resumes first");
-    expect(os_task_get_exit_code(first_task) == OS_STATUS_OK,
+    expect(os_schedule() == 0, "high-priority sender resumes first");
+    expect(os_task_get_exit_code(first_task) == 0,
            "blocked sender returns success");
-    expect(os_schedule() == OS_STATUS_OK, "preempted receiver finishes");
+    expect(os_schedule() == 0, "preempted receiver finishes");
     expect(os_task_get_exit_code(second_task) == first,
            "receiver gets oldest queued item");
-    expect(os_queue_receive(queue, &received) == OS_STATUS_OK && received == second,
+    expect(os_queue_receive(queue, &received) == 0 && received == second,
            "sender item remains next in FIFO order");
     delete_task(&first_task);
     delete_task(&second_task);
     os_queue_delete(queue);
     queue = NULL;
 
-    expect(os_queue_create(&queue, sizeof(uint32_t), 1U) == OS_STATUS_OK,
+    expect(os_queue_create(&queue, sizeof(uint32_t), 1U) == 0,
            "create priority-order queue");
     os_queue_set_name(queue, "q");
     expect(create_task(&first_task, &wasm, "app_main_receive", "low_waiter",
-                       0U, 0U, OS_TASK_PRIORITY_LOW) == OS_STATUS_OK,
+                       0U, 0U, OS_TASK_PRIORITY_LOW) == 0,
            "create low-priority waiter");
-    expect(os_schedule() == OS_STATUS_OK, "low-priority waiter blocks");
+    expect(os_schedule() == 0, "low-priority waiter blocks");
     expect(create_task(&second_task, &wasm, "app_main_receive", "high_waiter",
-                       0U, 0U, OS_TASK_PRIORITY_HIGH) == OS_STATUS_OK,
+                       0U, 0U, OS_TASK_PRIORITY_HIGH) == 0,
            "create high-priority waiter");
-    expect(os_schedule() == OS_STATUS_OK, "high-priority waiter blocks");
+    expect(os_schedule() == 0, "high-priority waiter blocks");
     first = 101U;
     second = 202U;
-    expect(os_queue_send(queue, &first) == OS_STATUS_OK,
+    expect(os_queue_send(queue, &first) == 0,
            "send one item to competing waiters");
     expect(os_task_get_state(second_task) == OS_TASK_READY &&
                os_task_get_state(first_task) == OS_TASK_WAITING,
            "highest-priority receiver wakes first");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_exit_code(second_task) == first,
            "high-priority receiver gets first item");
-    expect(os_queue_send(queue, &second) == OS_STATUS_OK,
+    expect(os_queue_send(queue, &second) == 0,
            "send item to remaining waiter");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_exit_code(first_task) == second,
            "low-priority receiver gets second item");
     delete_task(&first_task);
@@ -216,23 +216,23 @@ int main(void)
     os_queue_delete(queue);
     queue = NULL;
 
-    expect(os_queue_create(&queue, sizeof(uint32_t), 1U) == OS_STATUS_OK,
+    expect(os_queue_create(&queue, sizeof(uint32_t), 1U) == 0,
            "create equal-priority FIFO queue");
     os_queue_set_name(queue, "q");
     expect(create_task(&first_task, &wasm, "app_main_receive", "first_waiter",
-                       0U, 0U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+                       0U, 0U, OS_TASK_PRIORITY_NORMAL) == 0,
            "create first equal-priority waiter");
-    expect(os_schedule() == OS_STATUS_OK, "first equal-priority waiter blocks");
+    expect(os_schedule() == 0, "first equal-priority waiter blocks");
     expect(create_task(&second_task, &wasm, "app_main_receive", "second_waiter",
-                       0U, 0U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+                       0U, 0U, OS_TASK_PRIORITY_NORMAL) == 0,
            "create second equal-priority waiter");
-    expect(os_schedule() == OS_STATUS_OK, "second equal-priority waiter blocks");
+    expect(os_schedule() == 0, "second equal-priority waiter blocks");
     first = 501U;
     second = 502U;
-    expect(os_queue_send(queue, &first) == OS_STATUS_OK &&
-               os_queue_send(queue, &second) == OS_STATUS_OK,
+    expect(os_queue_send(queue, &first) == 0 &&
+               os_queue_send(queue, &second) == 0,
            "send two direct-handoff values");
-    expect(os_schedule() == OS_STATUS_OK && os_schedule() == OS_STATUS_OK,
+    expect(os_schedule() == 0 && os_schedule() == 0,
            "resume both equal-priority waiters");
     expect(os_task_get_exit_code(first_task) == first &&
                os_task_get_exit_code(second_task) == second,
@@ -242,81 +242,81 @@ int main(void)
     os_queue_delete(queue);
     queue = NULL;
 
-    expect(os_queue_create(&queue, sizeof(uint32_t), 1U) == OS_STATUS_OK,
+    expect(os_queue_create(&queue, sizeof(uint32_t), 1U) == 0,
            "create timeout queue");
     os_queue_set_name(queue, "q");
     expect(create_task(&first_task, &wasm, "app_main_receive_timeout",
                        "receive_timeout", 0U, 0U,
-                       OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+                       OS_TASK_PRIORITY_NORMAL) == 0,
            "create receive-timeout task");
-    expect(os_schedule() == OS_STATUS_OK, "receive-timeout task blocks");
+    expect(os_schedule() == 0, "receive-timeout task blocks");
     os_tick(4U);
     expect(os_task_get_state(first_task) == OS_TASK_WAITING,
            "receiver remains blocked before deadline");
     os_tick(1U);
     expect(os_task_get_state(first_task) == OS_TASK_READY,
            "receiver wakes exactly at deadline");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_exit_code(first_task) == (uint32_t)-WR_ETIMEOUT,
            "receive wait returns timeout");
     delete_task(&first_task);
     first = 303U;
-    expect(os_queue_send(queue, &first) == OS_STATUS_OK,
+    expect(os_queue_send(queue, &first) == 0,
            "fill timeout queue");
     expect(create_task(&first_task, &wasm, "app_main_send_timeout",
                        "send_timeout", 404U, 1U,
-                       OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+                       OS_TASK_PRIORITY_NORMAL) == 0,
            "create send-timeout task");
-    expect(os_schedule() == OS_STATUS_OK, "send-timeout task blocks");
+    expect(os_schedule() == 0, "send-timeout task blocks");
     os_tick(4U);
     expect(os_task_get_state(first_task) == OS_TASK_WAITING,
            "sender remains blocked before deadline");
     os_tick(1U);
     expect(os_task_get_state(first_task) == OS_TASK_READY,
            "sender wakes exactly at deadline");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_exit_code(first_task) == (uint32_t)-WR_ETIMEOUT,
            "send wait returns timeout");
-    expect(os_queue_receive(queue, &received) == OS_STATUS_OK && received == first,
+    expect(os_queue_receive(queue, &received) == 0 && received == first,
            "timed-out sender does not modify queue");
     delete_task(&first_task);
     os_queue_delete(queue);
     queue = NULL;
 
-    expect(os_queue_create(&queue, sizeof(uint32_t), 1U) == OS_STATUS_OK,
+    expect(os_queue_create(&queue, sizeof(uint32_t), 1U) == 0,
            "create deletion queue");
     os_queue_set_name(queue, "q");
     expect(create_task(&first_task, &wasm, "app_main_receive", "deleted_waiter",
-                       0U, 0U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+                       0U, 0U, OS_TASK_PRIORITY_NORMAL) == 0,
            "create waiter for deleted queue");
-    expect(os_schedule() == OS_STATUS_OK, "deleted-queue waiter blocks");
+    expect(os_schedule() == 0, "deleted-queue waiter blocks");
     os_queue_delete(queue);
     queue = NULL;
     expect(os_task_get_state(first_task) == OS_TASK_READY,
            "queue deletion wakes receiver");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_exit_code(first_task) ==
                    (uint32_t)-WR_EBADH,
            "deleted queue gives the receiver -WR_EBADH");
     delete_task(&first_task);
 
-    expect(os_queue_create(&queue, sizeof(uint32_t), 1U) == OS_STATUS_OK,
+    expect(os_queue_create(&queue, sizeof(uint32_t), 1U) == 0,
            "create sender-deletion queue");
     os_queue_set_name(queue, "q");
     first = 601U;
-    expect(os_queue_send(queue, &first) == OS_STATUS_OK,
+    expect(os_queue_send(queue, &first) == 0,
            "fill sender-deletion queue");
     expect(create_task(&first_task, &wasm, "app_main_send", "deleted_sender",
-                       602U, 1U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+                       602U, 1U, OS_TASK_PRIORITY_NORMAL) == 0,
            "create sender for deleted queue");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_state(first_task) == OS_TASK_WAITING,
            "deleted-queue sender blocks");
     os_queue_delete(queue);
     queue = NULL;
     expect(os_task_get_state(first_task) == OS_TASK_READY,
            "queue deletion wakes sender");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_exit_code(first_task) == (uint32_t)-WR_EBADH,
            "deleted queue gives the sender -WR_EBADH");
     delete_task(&first_task);

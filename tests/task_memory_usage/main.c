@@ -55,7 +55,7 @@ static int32_t run_to_result(OsTaskHandle t)
     uint32_t i;
     for (i = 0; t && i < 50U && os_task_get_state(t) != OS_TASK_DEAD; i++)
         os_schedule();
-    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != OS_STATUS_OK)
+    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != 0)
         return -1;
     return (int32_t)v.value.i32;
 }
@@ -91,14 +91,14 @@ int main(void)
     const uint32_t stack_size = 8192U;
 
     l = fopen("task_memory_usage.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     os_processes_add();
     ok(load(&b), "load task_memory_usage.wasm");
     if (!b.d)
         return 1;
 
     /* A task created from host-owned bytes. */
-    ok(os_task_create(&t, b.d, b.n, "app_main", "small", stack_size, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+    ok(os_task_create(&t, b.d, b.n, "app_main", "small", stack_size, OS_TASK_PRIORITY_NORMAL) == 0 && t,
        "create a small task with an 8 KiB stack");
     created = usage_of(t, "small, created");
     ok(created.stack_limit_bytes == stack_size && created.stack_bytes > 0U && created.stack_bytes <= stack_size + 64U,
@@ -122,7 +122,7 @@ int main(void)
 #endif
 
     /* The same program costs the same in another task. */
-    ok(os_task_create(&twin, b.d, b.n, "app_main", "twin", stack_size, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && twin,
+    ok(os_task_create(&twin, b.d, b.n, "app_main", "twin", stack_size, OS_TASK_PRIORITY_NORMAL) == 0 && twin,
        "create the same task again");
     other = usage_of(twin, "twin, created");
     ok(other.interpreter_bytes == created.interpreter_bytes && other.code_bytes == created.code_bytes,
@@ -141,7 +141,7 @@ int main(void)
     os_task_delete(t);
 
     /* memory.grow shows up in linear memory, and in RAM and the interpreter total as far as it is used. */
-    ok(os_task_create(&t, b.d, b.n, "app_main_grow", "grow", stack_size, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+    ok(os_task_create(&t, b.d, b.n, "app_main_grow", "grow", stack_size, OS_TASK_PRIORITY_NORMAL) == 0 && t,
        "create a task that grows its memory");
     before_grow = usage_of(t, "grow, created");
     os_schedule();
@@ -161,7 +161,7 @@ int main(void)
     os_task_delete(t);
 
     /* A spawned process owns a copy of its module. */
-    ok(os_task_spawn(&t, b.d, b.n, NULL, 0U, 0U, 0U) == OS_STATUS_OK && t, "spawn the module as a process");
+    ok(os_task_spawn(&t, b.d, b.n, NULL, 0U, 0U, 0U) == 0 && t, "spawn the module as a process");
     other = usage_of(t, "spawned, created");
     ok(other.image_bytes == b.n, "the kernel's copy of the module is counted");
     ok(other.total_bytes - other.image_bytes - other.kernel_bytes ==
@@ -169,7 +169,7 @@ int main(void)
        "total includes the copy");
     os_task_delete(t);
 
-    ok(os_task_get_memory_usage(NULL, &other) == OS_STATUS_INVALID_ARGUMENT, "NULL task is rejected");
+    ok(os_task_get_memory_usage(NULL, &other) == -WM_EINVAL, "NULL task is rejected");
     ok(os_get_task_count() == 0U, "OS is clean");
     os_shutdown();
     free(b.d);

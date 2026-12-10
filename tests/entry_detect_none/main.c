@@ -56,19 +56,20 @@ static void run_until_dead(OsTaskHandle t)
         os_schedule();
 }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
+                                         &os_error_texts.part};
 
 int main(void)
 {
     Bin b = {0};
     OsTaskHandle t = NULL;
     l = fopen("entry_detect_none.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load entry_detect_none.wasm");
     if (b.d)
     {
         const char* result;
-        ok(os_task_create(&t, b.d, b.n, NULL, "entry_detect_none", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_WASM_ERROR,
+        ok(os_task_create(&t, b.d, b.n, NULL, "entry_detect_none", 65536U, OS_TASK_PRIORITY_NORMAL) == -WM_EBADPROGRAM,
            "module without a known entry point is rejected");
         ok(t == NULL, "failed creation returns null task");
         ok(strcmp(os_get_last_error_phase(), "find_function") == 0, "diagnostic phase is find_function");

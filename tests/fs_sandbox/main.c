@@ -55,7 +55,7 @@ static uint32_t run_program(Bin* b, const char* name)
     OsTaskHandle t = NULL;
     uint32_t i;
     uint32_t code = 999U;
-    ok(os_task_create(&t, b->d, b->n, NULL, name, 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+    ok(os_task_create(&t, b->d, b->n, NULL, name, 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
        "create WASI program");
     for (i = 0; t && i < 200U && os_task_get_state(t) != OS_TASK_DEAD; i++)
         os_schedule();
@@ -76,7 +76,7 @@ int main(void)
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
     Bin b = {0};
     l = fopen("fs_sandbox.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS with nothing mounted");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS with nothing mounted");
     ok(load(&b), "load fs_sandbox.wasm");
     if (b.d)
     {
