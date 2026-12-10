@@ -9,7 +9,6 @@ TEST_IMPORT("notify_wait") uint32_t notify_wait(uint32_t clear_on_entry, uint32_
 TEST_IMPORT("notify_value") uint32_t notify_value(void);
 TEST_IMPORT("notify_take") uint32_t notify_take(uint32_t clear_count_on_exit, uint32_t timeout_ms);
 
-#define 0 0U
 
 uint32_t app_main_wait_forever(uint32_t unused)
 {

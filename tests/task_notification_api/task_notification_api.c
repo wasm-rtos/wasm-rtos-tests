@@ -5,7 +5,6 @@
  * hand them to the guest.
  */
 #define OS_NOTIFY_SET_BITS 1U
-#define 0 0U
 #define OS_WAIT_FOREVER UINT32_MAX
 
 #define TEST_IMPORT(name) __attribute__((import_module("env"), import_name(name)))
