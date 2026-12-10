@@ -53,7 +53,7 @@ static int load(Bin* b)
 static int32_t return_i32(OsTaskHandle t)
 {
     OsValue v;
-    if (os_task_get_return_value(t, &v) != OS_STATUS_OK || v.type != OS_VALUE_TYPE_I32)
+    if (os_task_get_return_value(t, &v) != 0 || v.type != OS_VALUE_TYPE_I32)
         return -1000;
     return (int32_t)v.value.i32;
 }
@@ -76,7 +76,7 @@ int main(void)
     OsTaskHandle t = NULL;
     uint32_t i;
     l = fopen("proc_spawn_argv.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     os_processes_add();
     ok(load(&b), "load proc_spawn_argv.wasm");
     if (b.d)
@@ -92,7 +92,7 @@ int main(void)
         argv_storage[0] = first;
         argv_storage[1] = second;
         argv_storage[2] = third;
-        ok(os_task_spawn(&t, b.d, b.n, argv_storage, 3U, 0U, 0U) == OS_STATUS_OK && t, "host spawns a WASI program with argv");
+        ok(os_task_spawn(&t, b.d, b.n, argv_storage, 3U, 0U, 0U) == 0 && t, "host spawns a WASI program with argv");
         /* The kernel must have copied the module and the arguments. */
         memset(b.d, 0, b.n);
         memset(first, 'x', 31);
@@ -117,13 +117,13 @@ int main(void)
             ok(os_task_get_exit_code(t) == 0U, "program saw argv exactly as passed");
             os_schedule();
             ok(os_task_find_by_id(id) == t, "host-spawned process is kept until the host deletes it");
-            ok(os_task_delete(t) == OS_STATUS_OK, "delete process");
+            ok(os_task_delete(t) == 0, "delete process");
         }
         {
             OsTaskHandle bad = NULL;
             const char* argv_with_null[2] = { "a", NULL };
-            ok(os_task_spawn(&bad, NULL, 4U, NULL, 0U, 0U, 0U) == OS_STATUS_INVALID_ARGUMENT, "spawn rejects missing bytes");
-            ok(os_task_spawn(&bad, (const uint8_t*)"x", 1U, argv_with_null, 2U, 0U, 0U) == OS_STATUS_INVALID_ARGUMENT,
+            ok(os_task_spawn(&bad, NULL, 4U, NULL, 0U, 0U, 0U) == -WM_EINVAL, "spawn rejects missing bytes");
+            ok(os_task_spawn(&bad, (const uint8_t*)"x", 1U, argv_with_null, 2U, 0U, 0U) == -WM_EINVAL,
                "spawn rejects a NULL argument");
         }
         free(b.d);

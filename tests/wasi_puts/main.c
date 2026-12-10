@@ -59,27 +59,27 @@ int main(void)
     l = fopen("wasi_puts.log", "a");
     ok(load(&b), "load wasi_puts.wasm");
     /* WASI is a part the host lists (os_wasi): not listed, a WASI program's imports are missing. */
-    ok(os_init(g_without_wasi, WM_COUNT(g_without_wasi)) == OS_STATUS_OK, "initialize OS without WASI");
+    ok(os_init(g_without_wasi, WM_COUNT(g_without_wasi)) == 0, "initialize OS without WASI");
     if (b.d)
     {
-        ok(os_task_create(&t, b.d, b.n, "_start", "wasi_puts", 65536U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK,
+        ok(os_task_create(&t, b.d, b.n, "_start", "wasi_puts", 65536U, OS_TASK_PRIORITY_NORMAL) != 0,
            "without os_wasi listed, a WASI program does not load");
         os_task_delete(t);
         t = NULL;
     }
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS with WASI");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS with WASI");
     if (b.d)
     {
-        ok(os_task_create(&t, b.d, b.n, "_start", "wasi_puts", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+        ok(os_task_create(&t, b.d, b.n, "_start", "wasi_puts", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
            "create WASI task");
         for (i = 0; t && i < 20U && os_task_get_state(t) != OS_TASK_DEAD; i++)
-            ok(os_schedule() == OS_STATUS_OK, "schedule WASI task");
+            ok(os_schedule() == 0, "schedule WASI task");
         if (t)
         {
             ok(os_task_get_state(t) == OS_TASK_DEAD, "task reaches DEAD");
             ok(os_task_get_exit_reason(t) == OS_TASK_EXIT_RETURNED, "WASI task returned normally");
             ok(os_task_get_exit_code(t) == 0U, "WASI task returned zero");
-            ok(os_task_delete(t) == OS_STATUS_OK, "delete task");
+            ok(os_task_delete(t) == 0, "delete task");
         }
         free(b.d);
     }

@@ -73,11 +73,11 @@ int main(void)
     g_log = fopen("profile.log", "w");
     if (!g_log)
         return 1;
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
-    expect(os_profile_add(NULL) == OS_STATUS_INVALID_ARGUMENT, "a profile needs its clock and tables");
-    expect(os_profile_add(&profile) == OS_STATUS_OK, "the profile is added before the program");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
+    expect(os_profile_add(NULL) == -WM_EINVAL, "a profile needs its clock and tables");
+    expect(os_profile_add(&profile) == 0, "the profile is added before the program");
     expect((bytes = load("profile.wasm", &size)) != NULL &&
-               os_task_create(&task, bytes, size, "app_main", "profiled", 0U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+               os_task_create(&task, bytes, size, "app_main", "profiled", 0U, OS_TASK_PRIORITY_NORMAL) == 0,
            "the program is created");
     for (int i = 0; i < 1000 && os_task_get_state(task) != OS_TASK_DEAD; ++i)
         (void)os_schedule();

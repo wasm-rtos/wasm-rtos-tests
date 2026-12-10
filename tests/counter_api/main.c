@@ -65,11 +65,11 @@ static int32_t g_low[3] = { INT32_MIN, INT32_MIN, INT32_MIN };
 static int32_t g_high[3] = { INT32_MAX, INT32_MAX, INT32_MAX };
 static uint32_t g_watches;
 
-static OsStatus fake_start(void* context, uint32_t unit, uint32_t mode, uint32_t filter_ns, uint32_t* out_filter_ns)
+static int fake_start(void* context, uint32_t unit, uint32_t mode, uint32_t filter_ns, uint32_t* out_filter_ns)
 {
     (void)context;
     if (unit > 2U)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     g_mode[unit] = mode;
     g_running[unit] = 1U;
     g_count[unit] = 0;
@@ -77,30 +77,30 @@ static OsStatus fake_start(void* context, uint32_t unit, uint32_t mode, uint32_t
     *out_filter_ns = filter_ns == 0U ? 0U : ((filter_ns * 2U + 24U) / 25U * 25U + 1U) / 2U;
     if (*out_filter_ns > 1250U)
         *out_filter_ns = 1250U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus fake_read(void* context, uint32_t unit, int32_t* out_count)
+static int fake_read(void* context, uint32_t unit, int32_t* out_count)
 {
     (void)context;
     *out_count = g_count[unit];
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus fake_write(void* context, uint32_t unit, int32_t count)
+static int fake_write(void* context, uint32_t unit, int32_t count)
 {
     (void)context;
     g_count[unit] = count;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus fake_watch(void* context, uint32_t unit, int32_t low, int32_t high)
+static int fake_watch(void* context, uint32_t unit, int32_t low, int32_t high)
 {
     (void)context;
     g_low[unit] = low;
     g_high[unit] = high;
     g_watches++;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void fake_stop(void* context, uint32_t unit)
@@ -121,7 +121,7 @@ static void move(uint32_t unit, int32_t count, int with_interrupt)
 static OsTaskHandle start(Bin* b, const char* entry)
 {
     OsTaskHandle t = NULL;
-    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != 0)
         return NULL;
     return t;
 }
@@ -137,9 +137,9 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     OsValue v;
     int32_t result = -100000;
     for (uint32_t i = 0; t && i < 100000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(1U);
-    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == OS_STATUS_OK)
+    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == 0)
         result = (int32_t)v.value.i32;
     printf("     %s returned %d\n", entry, (int)result);
     if (t)
@@ -163,20 +163,20 @@ int main(void)
     uint32_t i;
 
     l = fopen("counter_api.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load counter_api.wasm");
     if (!b.d)
         return 1;
 
     ok(finish(start(&b, "app_main_try"), "app_main_try") == -13, "without a port counter-open returns -WR_EUNSUPPORTED");
-    ok(hw_counter_port_set(&empty) == OS_STATUS_INVALID_ARGUMENT, "a port needs start, read, write and stop");
-    ok(hw_counter_port_set(&port) == OS_STATUS_OK, "install a counter port with watch points");
+    ok(hw_counter_port_set(&empty) == -WM_EINVAL, "a port needs start, read, write and stop");
+    ok(hw_counter_port_set(&port) == 0, "install a counter port with watch points");
     ok(finish(start(&b, "app_main_try"), "app_main_try") == -13, "without counters counter-open returns -WR_EUNSUPPORTED");
-    ok(hw_counter_add("enc0", 0U, &encoder) == OS_STATUS_OK && hw_counter_add("flow", 1U, &pulses) == OS_STATUS_OK &&
-           hw_counter_add("enc1", 2U, &pulses) == OS_STATUS_OK,
+    ok(hw_counter_add("enc0", 0U, &encoder) == 0 && hw_counter_add("flow", 1U, &pulses) == 0 &&
+           hw_counter_add("enc1", 2U, &pulses) == 0,
        "register an encoder and two pulse counters");
-    ok(hw_counter_add("enc0", 5U, &pulses) == OS_STATUS_BUSY && hw_counter_add("other", 1U, &pulses) == OS_STATUS_BUSY &&
-           hw_counter_add("odd", 6U, &bad) == OS_STATUS_INVALID_ARGUMENT && hw_counter_add("x", 7U, NULL) == OS_STATUS_INVALID_ARGUMENT,
+    ok(hw_counter_add("enc0", 5U, &pulses) == -WM_EINUSE && hw_counter_add("other", 1U, &pulses) == -WM_EINUSE &&
+           hw_counter_add("odd", 6U, &bad) == -WM_EINVAL && hw_counter_add("x", 7U, NULL) == -WM_EINVAL,
        "names and units are registered once, with a known kind");
 
     ok(finish(start(&b, "app_main_basic"), "app_main_basic") == 0,
@@ -191,7 +191,7 @@ int main(void)
        "a program waits for the knob to move, the hardware watches around 0");
     move(0U, 0, 1);
     for (i = 0; i < 20U; i++)
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(1U);
     ok(os_task_get_state(t) == OS_TASK_WAITING, "no movement, no wakeup");
     move(0U, -3, 1);
@@ -200,19 +200,19 @@ int main(void)
     ok(finish(start(&b, "app_main_wait_timeout"), "app_main_wait_timeout") == -7, "nothing moves: -WR_ETIMEOUT");
 
     /* Hardware without watch points: the kernel reads the count itself. */
-    ok(hw_counter_port_set(&polled) == OS_STATUS_OK, "a counter port without watch points");
+    ok(hw_counter_port_set(&polled) == 0, "a counter port without watch points");
     t = start(&b, "app_main_flow");
     run_until_waiting(t);
     ok(os_task_get_state(t) == OS_TASK_WAITING && g_mode[1] == HW_COUNTER_RISING, "a flow meter program sleeps until 100 pulses");
     move(1U, 60, 0);
     for (i = 0; i < 30U; i++)
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(1U);
     ok(os_task_get_state(t) == OS_TASK_WAITING, "60 pulses: still asleep");
     move(1U, 150, 0);
     started = os_get_tick_ms();
     for (i = 0; i < 100U && os_task_get_state(t) == OS_TASK_WAITING; i++)
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(1U);
     ok(os_task_get_state(t) != OS_TASK_WAITING && os_get_tick_ms() - started <= HW_COUNTER_POLL_MS,
        "150 pulses: the kernel's next read woke it within the poll interval");

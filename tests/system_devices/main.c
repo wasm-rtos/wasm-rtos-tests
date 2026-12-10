@@ -5,7 +5,8 @@
 #include <string.h>
 #include "hw_internal.h" /* white-box: what the devices' parts attach */
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
+                                         &os_error_texts.part};
 
 /*
  * Programs that hold every kind of device are saved, the hardware loses
@@ -91,53 +92,53 @@ static uint32_t g_tx_count;
 /* The PWM port refuses to start after the sleep, when the test says so. */
 static int g_pwm_broken;
 
-static OsStatus gpio_configure(void* c, uint32_t pin, uint32_t flags)
+static int gpio_configure(void* c, uint32_t pin, uint32_t flags)
 {
     (void)c;
     g_hw.gpio_flags[pin] = flags;
     g_hw.gpio_level[pin] = (flags & HW_GPIO_INIT_HIGH) != 0U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_write(void* c, uint32_t pin, uint8_t level)
+static int gpio_write(void* c, uint32_t pin, uint8_t level)
 {
     (void)c;
     g_hw.gpio_level[pin] = level;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_read(void* c, uint32_t pin, uint8_t* level)
+static int gpio_read(void* c, uint32_t pin, uint8_t* level)
 {
     (void)c;
     *level = g_hw.gpio_level[pin];
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus pwm_start(void* c, uint32_t pin, uint32_t hz, uint32_t duty, uint32_t* out_hz)
+static int pwm_start(void* c, uint32_t pin, uint32_t hz, uint32_t duty, uint32_t* out_hz)
 {
     (void)c;
     if (g_pwm_broken)
-        return OS_STATUS_ERROR;
+        return -WM_EIO;
     g_hw.pwm_frequency[pin] = hz;
     g_hw.pwm_duty[pin] = duty;
     g_hw.pwm_on[pin] = 1;
     *out_hz = hz;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus pwm_duty(void* c, uint32_t pin, uint32_t duty)
+static int pwm_duty(void* c, uint32_t pin, uint32_t duty)
 {
     (void)c;
     g_hw.pwm_duty[pin] = duty;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus pwm_frequency(void* c, uint32_t pin, uint32_t hz, uint32_t* out_hz)
+static int pwm_frequency(void* c, uint32_t pin, uint32_t hz, uint32_t* out_hz)
 {
     (void)c;
     g_hw.pwm_frequency[pin] = hz;
     *out_hz = hz;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void pwm_stop(void* c, uint32_t pin)
@@ -146,18 +147,18 @@ static void pwm_stop(void* c, uint32_t pin)
     g_hw.pwm_on[pin] = 0;
 }
 
-static OsStatus dac_start(void* c, uint32_t channel)
+static int dac_start(void* c, uint32_t channel)
 {
     (void)c;
     g_hw.dac_on[channel] = 1;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus dac_write(void* c, uint32_t channel, uint32_t raw)
+static int dac_write(void* c, uint32_t channel, uint32_t raw)
 {
     (void)c;
     g_hw.dac[channel] = raw;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void dac_stop(void* c, uint32_t channel)
@@ -166,34 +167,34 @@ static void dac_stop(void* c, uint32_t channel)
     g_hw.dac_on[channel] = 0;
 }
 
-static OsStatus adc_read(void* c, uint32_t channel, uint32_t* raw)
+static int adc_read(void* c, uint32_t channel, uint32_t* raw)
 {
     (void)c;
     *raw = 1000U + channel * 10U + os_get_tick_ms() % 7U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus counter_start(void* c, uint32_t unit, uint32_t mode, uint32_t filter_ns, uint32_t* out_filter_ns)
+static int counter_start(void* c, uint32_t unit, uint32_t mode, uint32_t filter_ns, uint32_t* out_filter_ns)
 {
     (void)c;
     g_hw.counter_mode[unit] = mode;
     g_hw.count[unit] = 0;
     *out_filter_ns = filter_ns;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus counter_read(void* c, uint32_t unit, int32_t* count)
+static int counter_read(void* c, uint32_t unit, int32_t* count)
 {
     (void)c;
     *count = g_hw.count[unit];
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus counter_write(void* c, uint32_t unit, int32_t count)
+static int counter_write(void* c, uint32_t unit, int32_t count)
 {
     (void)c;
     g_hw.count[unit] = count;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void counter_stop(void* c, uint32_t unit)
@@ -202,17 +203,17 @@ static void counter_stop(void* c, uint32_t unit)
     g_hw.counter_mode[unit] = 0;
 }
 
-static OsStatus pulse_configure(void* c, uint32_t pin, uint32_t flags)
+static int pulse_configure(void* c, uint32_t pin, uint32_t flags)
 {
     (void)c;
     g_hw.pulse_flags[pin] = flags | 0x100U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus pulse_send(void* c, uint32_t pin, const uint32_t* items, uint32_t count, uint32_t carrier_hz)
+static int pulse_send(void* c, uint32_t pin, const uint32_t* items, uint32_t count, uint32_t carrier_hz)
 {
     (void)c, (void)pin, (void)items, (void)count, (void)carrier_hz;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void pulse_finish(void* c, uint32_t pin)
@@ -226,16 +227,16 @@ static void pulse_release(void* c, uint32_t pin)
     g_hw.pulse_flags[pin] = 0;
 }
 
-static OsStatus uart_configure(void* c, uint32_t uart, uint32_t baud, uint32_t format, uint32_t* out_baud)
+static int uart_configure(void* c, uint32_t uart, uint32_t baud, uint32_t format, uint32_t* out_baud)
 {
     (void)c;
     g_hw.uart_baud[uart] = baud;
     g_hw.uart_format[uart] = format;
     *out_baud = baud;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus uart_write(void* c, uint32_t uart, const uint8_t* data, uint32_t size, uint32_t* written)
+static int uart_write(void* c, uint32_t uart, const uint8_t* data, uint32_t size, uint32_t* written)
 {
     (void)c, (void)uart;
     if (g_tx_count + size <= sizeof(g_tx))
@@ -244,10 +245,10 @@ static OsStatus uart_write(void* c, uint32_t uart, const uint8_t* data, uint32_t
         g_tx_count += size;
     }
     *written = size;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus i2c_transaction(void* c, uint32_t bus, uint32_t address, uint32_t hz, const HwI2cOp* ops, uint32_t count)
+static int i2c_transaction(void* c, uint32_t bus, uint32_t address, uint32_t hz, const HwI2cOp* ops, uint32_t count)
 {
     uint8_t reg = 0;
     uint32_t i;
@@ -259,10 +260,10 @@ static OsStatus i2c_transaction(void* c, uint32_t bus, uint32_t address, uint32_
         else if (ops[i].kind == HW_I2C_READ && ops[i].length > 0U)
             ops[i].data[0] = (uint8_t)(address + bus + reg * 3U);
     }
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus spi_transaction(void* c, uint32_t bus, uint32_t mode, uint32_t hz, const HwSpiOp* ops, uint32_t count)
+static int spi_transaction(void* c, uint32_t bus, uint32_t mode, uint32_t hz, const HwSpiOp* ops, uint32_t count)
 {
     uint32_t i;
     uint32_t k;
@@ -270,27 +271,27 @@ static OsStatus spi_transaction(void* c, uint32_t bus, uint32_t mode, uint32_t h
     for (i = 0; i < count; i++)
         for (k = 0; ops[i].kind == HW_SPI_TRANSFER && k < ops[i].length; k++)
             ops[i].read[k] = (uint8_t)(ops[i].write[k] ^ mode ^ (hz >> 16));
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus onewire_transaction(void* c, uint32_t bus, const HwOneWireOp* ops, uint32_t count)
+static int onewire_transaction(void* c, uint32_t bus, const HwOneWireOp* ops, uint32_t count)
 {
     (void)c, (void)bus, (void)ops, (void)count;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus display_write(void* c, uint32_t display, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+static int display_write(void* c, uint32_t display, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
                               uint32_t format, const void* pixels, uint32_t size)
 {
     (void)c, (void)display, (void)x, (void)y, (void)width, (void)height, (void)format, (void)pixels, (void)size;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus display_brightness(void* c, uint32_t display, uint8_t level)
+static int display_brightness(void* c, uint32_t display, uint8_t level)
 {
     (void)c;
     g_hw.brightness[display] = level;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static const HwGpioPort g_gpio_port = { &hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read };
@@ -393,12 +394,12 @@ static void start(void)
     }
 }
 
-static OsStatus find(void* context, const char* name, const uint8_t** out_bytes, uint32_t* out_size)
+static int find(void* context, const char* name, const uint8_t** out_bytes, uint32_t* out_size)
 {
     (void)context, (void)name;
     *out_bytes = g_module.d;
     *out_size = g_module.n;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /* The world outside, at millisecond ms: a counter counting, the button, bytes, keys. */
@@ -440,7 +441,7 @@ static void step(void)
     ++g_ms;
     world();
     os_tick(1U);
-    for (guard = 0; guard < 1000U && os_schedule() != OS_STATUS_NO_READY_TASKS; guard++)
+    for (guard = 0; guard < 1000U && os_schedule() != -WM_EEMPTY; guard++)
     {
     }
 }
@@ -461,7 +462,7 @@ static int32_t result_of(uint32_t id)
 {
     OsTaskHandle t = os_task_find_by_id(id);
     OsValue v;
-    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != OS_STATUS_OK)
+    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != 0)
         return -100000;
     return (int32_t)v.value.i32;
 }
@@ -475,7 +476,7 @@ typedef struct
     uint32_t at;
 } Stream;
 
-static OsStatus stream_write(void* context, const void* data, uint32_t size)
+static int stream_write(void* context, const void* data, uint32_t size)
 {
     Stream* s = (Stream*)context;
     if (s->n + size > s->cap)
@@ -483,23 +484,23 @@ static OsStatus stream_write(void* context, const void* data, uint32_t size)
         uint32_t cap = (s->n + size) * 2U;
         uint8_t* d = realloc(s->d, cap);
         if (!d)
-            return OS_STATUS_OUT_OF_MEMORY;
+            return -WM_ENOMEM;
         s->d = d;
         s->cap = cap;
     }
     memcpy(s->d + s->n, data, size);
     s->n += size;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus stream_read(void* context, void* data, uint32_t size)
+static int stream_read(void* context, void* data, uint32_t size)
 {
     Stream* s = (Stream*)context;
     if (size > s->n - s->at)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     memcpy(data, s->d + s->at, size);
     s->at += size;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static int32_t g_expected[TASKS];
@@ -559,7 +560,7 @@ int main(void)
        "the LED was opened high and the program has set it low");
     before = g_hw;
     s.n = 0;
-    ok(os_system_save(stream_write, &s) == OS_STATUS_OK, "save the system while every device is held");
+    ok(os_system_save(stream_write, &s) == 0, "save the system while every device is held");
     printf("  stream: %u bytes\n", s.n);
     os_shutdown();
     g_reordered = 1;
@@ -567,7 +568,7 @@ int main(void)
     g_reordered = 0;
     ok(g_hw.gpio_flags[2] == 0U && g_hw.pwm_on[5] == 0U, "after the sleep the hardware is as at power-on");
     s.at = 0;
-    ok(os_system_restore(stream_read, &s, find, NULL, 0U) == OS_STATUS_OK,
+    ok(os_system_restore(stream_read, &s, find, NULL, 0U) == 0,
        "restore into a firmware that registers the pins in another order");
     /* A pin's state is its mode and level; how it was told its first level does not matter. */
     for (i = 0; i < 8U; i++)
@@ -618,7 +619,7 @@ int main(void)
     g_pwm_broken = 1;
     boot();
     s.at = 0;
-    ok(os_system_restore(stream_read, &s, find, NULL, 0U) == OS_STATUS_OK, "restore with a device gone and one broken");
+    ok(os_system_restore(stream_read, &s, find, NULL, 0U) == 0, "restore with a device gone and one broken");
     {
         OsTaskHandle counter = os_task_find_by_id(g_ids[2]);
         OsTaskHandle analog = os_task_find_by_id(g_ids[1]);
@@ -653,7 +654,7 @@ int main(void)
     for (i = 0; i < 9U; i++)
         step();
     s.n = 0;
-    ok(os_system_save(stream_write, &s) == OS_STATUS_UNSUPPORTED &&
+    ok(os_system_save(stream_write, &s) == -WM_EUNSUPPORTED &&
            strstr(os_get_last_error_result(), "display") != NULL,
        "a display that loses its picture blocks saving, and the error says so");
     os_shutdown();

@@ -5,7 +5,7 @@
  * hand them to the guest.
  */
 #define OS_NOTIFY_SET_BITS 1U
-#define OS_STATUS_OK 0U
+#define 0 0U
 #define OS_WAIT_FOREVER UINT32_MAX
 
 #define TEST_IMPORT(name) __attribute__((import_module("env"), import_name(name)))
@@ -18,7 +18,7 @@ uint32_t app_main_wait(uint32_t unused)
 {
     uint32_t status = notify_wait(0U, UINT32_MAX, OS_WAIT_FOREVER);
     (void)unused;
-    return status == OS_STATUS_OK ? notify_value() : 0x80000000U | status;
+    return status == 0 ? notify_value() : 0x80000000U | status;
 }
 
 uint32_t app_main_sender(uint32_t target_task_id)
@@ -36,7 +36,7 @@ uint32_t app_main_pending(uint32_t unused)
 {
     uint32_t status = notify_wait(0x1U, 0U, 0U);
     (void)unused;
-    return status == OS_STATUS_OK ? notify_value() : 0x80000000U | status;
+    return status == 0 ? notify_value() : 0x80000000U | status;
 }
 
 uint32_t app_main_timeout(uint32_t unused)

@@ -59,17 +59,17 @@ int main(void)
     if (!g_log)
         return 1;
     size_t before = 0U;
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     /* One creation first, so what the kernel keeps once (tables, caches) is there before measuring. */
     for (int i = 0; i < 4; ++i)
     {
         if (i == 1)
             before = heap_in_use();
         OsTaskHandle task = NULL;
-        OsStatus status = os_task_create(&task, g_module, (uint32_t)sizeof(g_module), "app_main", "instance_fail",
+        int status = os_task_create(&task, g_module, (uint32_t)sizeof(g_module), "app_main", "instance_fail",
                                          4096U, OS_TASK_PRIORITY_NORMAL);
         const char* phase = os_get_last_error_phase();
-        expect(status == OS_STATUS_WASM_ERROR, "a data segment out of bounds fails the task's creation");
+        expect(status == -WM_EBADPROGRAM, "a data segment out of bounds fails the task's creation");
         expect(task == NULL, "no task is left");
         expect(phase != NULL && strcmp(phase, "load_module") == 0, "it fails while instantiating");
     }

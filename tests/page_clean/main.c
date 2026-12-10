@@ -31,23 +31,23 @@ static void ok(int c, const char* s)
 static uint8_t (*g_frames)[FRAME];
 static uint32_t g_writes;
 
-static OsStatus mem_write(void* context, uint32_t slot, const void* frame)
+static int mem_write(void* context, uint32_t slot, const void* frame)
 {
     (void)context;
     if (slot >= SLOTS)
-        return OS_STATUS_ERROR;
+        return -WM_EIO;
     memcpy(g_frames[slot], frame, FRAME);
     ++g_writes;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus mem_read(void* context, uint32_t slot, void* frame)
+static int mem_read(void* context, uint32_t slot, void* frame)
 {
     (void)context;
     if (slot >= SLOTS)
-        return OS_STATUS_ERROR;
+        return -WM_EIO;
     memcpy(frame, g_frames[slot], FRAME);
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static uint8_t* g_bytes;
@@ -80,7 +80,7 @@ static void run(uint32_t ms)
 {
     for (uint32_t i = 0; i < ms; i++)
     {
-        for (int s = 0; s < 8 && os_schedule() == OS_STATUS_OK; s++)
+        for (int s = 0; s < 8 && os_schedule() == 0; s++)
             ;
         os_tick(1U);
     }
@@ -89,7 +89,7 @@ static void run(uint32_t ms)
 static OsTaskHandle start(const char* entry)
 {
     OsTaskHandle t = NULL;
-    return os_task_create(&t, g_bytes, g_size, entry, entry, 8192U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK ? t : NULL;
+    return os_task_create(&t, g_bytes, g_size, entry, entry, 8192U, OS_TASK_PRIORITY_NORMAL) == 0 ? t : NULL;
 }
 
 static int32_t result_of(OsTaskHandle t)

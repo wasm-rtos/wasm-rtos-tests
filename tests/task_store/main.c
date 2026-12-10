@@ -40,7 +40,7 @@ static int32_t run_to_end(OsTaskHandle task)
     OsValue value;
     for (uint32_t i = 0; task && i < 1000U && os_task_get_state(task) != OS_TASK_DEAD; ++i)
         os_schedule();
-    if (!task || os_task_get_state(task) != OS_TASK_DEAD || os_task_get_return_value(task, &value) != OS_STATUS_OK)
+    if (!task || os_task_get_state(task) != OS_TASK_DEAD || os_task_get_return_value(task, &value) != 0)
         return -1;
     return (int32_t)value.value.i32;
 }
@@ -63,28 +63,28 @@ int main(void)
     OsTaskHandle a = NULL, b = NULL, own = NULL, limited = NULL, free_one = NULL;
 
     g_log = fopen("task_store.log", "w");
-    check(size > 0U && os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "the program, and the kernel");
+    check(size > 0U && os_init(g_parts, WM_COUNT(g_parts)) == 0, "the program, and the kernel");
     os_processes_add();
 
     /* Two processes of one program: one module, the engine's, charged to neither. */
-    check(os_task_spawn(&a, bytes, size, NULL, 0, 0, 0) == OS_STATUS_OK &&
-              os_task_spawn(&b, bytes, size, NULL, 0, 0, 0) == OS_STATUS_OK && os_get_program_count() == 1U,
+    check(os_task_spawn(&a, bytes, size, NULL, 0, 0, 0) == 0 &&
+              os_task_spawn(&b, bytes, size, NULL, 0, 0, 0) == 0 && os_get_program_count() == 1U,
           "two processes of one program, one program loaded");
-    check(os_task_create(&own, bytes, size, "app_main", "own", 0U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK &&
+    check(os_task_create(&own, bytes, size, "app_main", "own", 0U, OS_TASK_PRIORITY_NORMAL) == 0 &&
               interpreter_bytes(own) > interpreter_bytes(b),
           "a task that parsed the module for itself is charged for it; a process of the program is not");
     /* The one that parsed the shared module goes first: the other's module and account stay whole. */
-    check(a && os_task_delete(a) == OS_STATUS_OK, "the process that parsed the program's module deleted first");
-    check(run_to_end(b) == 63 && os_task_delete(b) == OS_STATUS_OK, "the other runs to its end and is deleted");
+    check(a && os_task_delete(a) == 0, "the process that parsed the program's module deleted first");
+    check(run_to_end(b) == 63 && os_task_delete(b) == 0, "the other runs to its end and is deleted");
     check(run_to_end(own) == 63, "the task with its own module too");
     os_task_delete(own);
 
     /* A memory limit: memory.grow past it is refused for that task alone. */
-    check(os_task_create(&limited, bytes, size, "app_main", "limited", 0U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK &&
-              os_task_create(&free_one, bytes, size, "app_main", "free", 0U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+    check(os_task_create(&limited, bytes, size, "app_main", "limited", 0U, OS_TASK_PRIORITY_NORMAL) == 0 &&
+              os_task_create(&free_one, bytes, size, "app_main", "free", 0U, OS_TASK_PRIORITY_NORMAL) == 0,
           "two tasks of the program");
-    check(os_task_set_memory_limit(NULL, 1U) == OS_STATUS_INVALID_ARGUMENT &&
-              os_task_set_memory_limit(limited, usage_of(limited).linear_memory_bytes + 3U * 65536U) == OS_STATUS_OK,
+    check(os_task_set_memory_limit(NULL, 1U) == -WM_EINVAL &&
+              os_task_set_memory_limit(limited, usage_of(limited).linear_memory_bytes + 3U * 65536U) == 0,
           "a limit of its memory and three pages more for one of them");
     check(run_to_end(limited) == 3, "it grows by three pages, then memory.grow gives -1");
     check(run_to_end(free_one) == 63, "the other grows by all 63");

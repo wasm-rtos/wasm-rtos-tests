@@ -60,34 +60,34 @@ typedef struct FakePin
 
 static FakePin g_pins[8];
 
-static OsStatus fake_configure(void* context, uint32_t pin, uint32_t flags)
+static int fake_configure(void* context, uint32_t pin, uint32_t flags)
 {
     (void)context;
     if (pin >= 8U)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     g_pins[pin].flags = flags;
     g_pins[pin].configures++;
     if (flags & HW_GPIO_OUTPUT)
         g_pins[pin].level = (flags & HW_GPIO_INIT_HIGH) ? 1U : 0U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus fake_write(void* context, uint32_t pin, uint8_t level)
+static int fake_write(void* context, uint32_t pin, uint8_t level)
 {
     (void)context;
     if (pin >= 8U)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     g_pins[pin].level = level;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus fake_read(void* context, uint32_t pin, uint8_t* out_level)
+static int fake_read(void* context, uint32_t pin, uint8_t* out_level)
 {
     (void)context;
     if (pin >= 8U)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     *out_level = (g_pins[pin].flags & HW_GPIO_OUTPUT) ? g_pins[pin].level : g_pins[pin].input;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static const HwGpioPort g_port = { &hw_gpio_port, NULL, fake_configure, fake_write, fake_read };
@@ -95,7 +95,7 @@ static const HwGpioPort g_port = { &hw_gpio_port, NULL, fake_configure, fake_wri
 static OsTaskHandle create(Bin* b, const char* entry)
 {
     OsTaskHandle t = NULL;
-    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != 0)
         return NULL;
     return t;
 }
@@ -106,10 +106,10 @@ static int32_t run_to_result(OsTaskHandle t)
     uint32_t i;
     for (i = 0; t && i < 1000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
     {
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(10U);
     }
-    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != OS_STATUS_OK)
+    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != 0)
         return -100000;
     return (int32_t)v.value.i32;
 }
@@ -129,15 +129,15 @@ static void report(const char* entry, int32_t result)
 
 static void setup_board(void)
 {
-    ok(hw_gpio_port_set(&g_port) == OS_STATUS_OK, "install the GPIO port");
-    ok(hw_gpio_add_pin("led", 2U, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_OUTPUT, HW_GPIO_ACTIVE_LOW) == OS_STATUS_OK &&
-           hw_gpio_add_pin("gpio2", 2U, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_OUTPUT, HW_GPIO_ACTIVE_LOW) == OS_STATUS_OK,
+    ok(hw_gpio_port_set(&g_port) == 0, "install the GPIO port");
+    ok(hw_gpio_add_pin("led", 2U, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_OUTPUT, HW_GPIO_ACTIVE_LOW) == 0 &&
+           hw_gpio_add_pin("gpio2", 2U, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_OUTPUT, HW_GPIO_ACTIVE_LOW) == 0,
        "register the active-low LED under two names");
-    ok(hw_gpio_add_pin("button-a", 0U, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0U) == OS_STATUS_OK,
+    ok(hw_gpio_add_pin("button-a", 0U, HW_GPIO_CAN_INPUT | HW_GPIO_CAN_PULL_UP | HW_GPIO_CAN_EDGES, 0U) == 0,
        "register a button that reports edges");
     ok(hw_gpio_add_pin("sensor", 4U,
                        HW_GPIO_CAN_INPUT | HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_OPEN_DRAIN | HW_GPIO_CAN_PULL_UP,
-                       0U) == OS_STATUS_OK,
+                       0U) == 0,
        "register an open-drain sensor pin");
 }
 
@@ -152,7 +152,7 @@ int main(void)
     int32_t result;
 
     l = fopen("gpio_api.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load gpio_api.wasm");
     if (!b.d)
         return 1;
@@ -163,10 +163,10 @@ int main(void)
     os_task_delete(t);
 
     setup_board();
-    ok(hw_gpio_add_pin("led", 3U, HW_GPIO_CAN_OUTPUT, 0U) == OS_STATUS_BUSY, "a name is registered once");
-    ok(hw_gpio_add_pin("d2", 2U, HW_GPIO_CAN_OUTPUT, 0U) == OS_STATUS_INVALID_ARGUMENT,
+    ok(hw_gpio_add_pin("led", 3U, HW_GPIO_CAN_OUTPUT, 0U) == -WM_EINUSE, "a name is registered once");
+    ok(hw_gpio_add_pin("d2", 2U, HW_GPIO_CAN_OUTPUT, 0U) == -WM_EINVAL,
        "another name for a pin must describe it the same way");
-    ok(hw_gpio_add_pin("a-name-that-is-longer-than-32-bytes", 5U, HW_GPIO_CAN_ALL, 0U) == OS_STATUS_INVALID_ARGUMENT,
+    ok(hw_gpio_add_pin("a-name-that-is-longer-than-32-bytes", 5U, HW_GPIO_CAN_ALL, 0U) == -WM_EINVAL,
        "names longer than 32 bytes are refused");
 
     /* Logical levels over an inverted pin, and release at the end. */

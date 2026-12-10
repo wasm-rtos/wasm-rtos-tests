@@ -7,7 +7,8 @@
 #include <string.h>
 #include "os_kernel.h" /* white-box: what the kernel's parts attach */
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
+                                         &os_error_texts.part};
 
 /*
  * The whole system saved and restored into a kernel started afresh, as
@@ -96,22 +97,22 @@ static uint32_t tar_add(uint8_t* image, uint32_t offset, const char* name, char 
 #define SLOTS 512U
 static uint8_t g_slots[SLOTS][4096];
 
-static OsStatus store_write(void* context, uint32_t slot, const void* frame)
+static int store_write(void* context, uint32_t slot, const void* frame)
 {
     (void)context;
     if (slot >= SLOTS)
-        return OS_STATUS_ERROR;
+        return -WM_EIO;
     memcpy(g_slots[slot], frame, 4096U);
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus store_read(void* context, uint32_t slot, void* frame)
+static int store_read(void* context, uint32_t slot, void* frame)
 {
     (void)context;
     if (slot >= SLOTS)
-        return OS_STATUS_ERROR;
+        return -WM_EIO;
     memcpy(frame, g_slots[slot], 4096U);
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /* A stream in host memory, standing in for flash or an SD card. */
@@ -123,7 +124,7 @@ typedef struct
     uint32_t at;
 } Stream;
 
-static OsStatus stream_write(void* context, const void* data, uint32_t size)
+static int stream_write(void* context, const void* data, uint32_t size)
 {
     Stream* s = (Stream*)context;
     if (s->n + size > s->cap)
@@ -131,23 +132,23 @@ static OsStatus stream_write(void* context, const void* data, uint32_t size)
         uint32_t cap = (s->n + size) * 2U;
         uint8_t* d = realloc(s->d, cap);
         if (!d)
-            return OS_STATUS_OUT_OF_MEMORY;
+            return -WM_ENOMEM;
         s->d = d;
         s->cap = cap;
     }
     memcpy(s->d + s->n, data, size);
     s->n += size;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus stream_read(void* context, void* data, uint32_t size)
+static int stream_read(void* context, void* data, uint32_t size)
 {
     Stream* s = (Stream*)context;
     if (size > s->n - s->at)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     memcpy(data, s->d + s->at, size);
     s->at += size;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static Bin g_module;
@@ -156,12 +157,12 @@ static const char* g_change_name;
 static OsFsTar g_tar;
 
 /* The host's modules by task name; one of them changed when the test says so. */
-static OsStatus find(void* context, const char* name, const uint8_t** out_bytes, uint32_t* out_size)
+static int find(void* context, const char* name, const uint8_t** out_bytes, uint32_t* out_size)
 {
     (void)context;
     *out_bytes = g_change_name && strcmp(name, g_change_name) == 0 ? g_changed : g_module.d;
     *out_size = g_module.n;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /* What the host does at every start: the kernel, its page store, its file system. */
@@ -216,7 +217,7 @@ static void step(void)
 {
     uint32_t guard;
     os_tick(1U);
-    for (guard = 0; guard < 1000U && os_schedule() != OS_STATUS_NO_READY_TASKS; guard++)
+    for (guard = 0; guard < 1000U && os_schedule() != -WM_EEMPTY; guard++)
     {
     }
 }
@@ -237,7 +238,7 @@ static int32_t result_of(uint32_t id)
 {
     OsTaskHandle t = os_task_find_by_id(id);
     OsValue v;
-    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != OS_STATUS_OK)
+    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != 0)
         return -100000;
     return (int32_t)v.value.i32;
 }
@@ -279,16 +280,16 @@ static int saves_the_same(const Stream* s)
     static Stream again;
     again.n = 0;
     again.at = 0;
-    return os_system_save(stream_write, &again) == OS_STATUS_OK && again.n == s->n && memcmp(again.d, s->d, s->n) == 0;
+    return os_system_save(stream_write, &again) == 0 && again.n == s->n && memcmp(again.d, s->d, s->n) == 0;
 }
 
 /* Save, lose everything as in deep sleep, start again and restore. */
-static OsStatus sleep_and_wake(Stream* s, const uint8_t* tar, uint32_t tar_size, uint32_t slept_ms, OsStatus* out_save)
+static int sleep_and_wake(Stream* s, const uint8_t* tar, uint32_t tar_size, uint32_t slept_ms, int* out_save)
 {
     s->n = 0;
     s->at = 0;
     *out_save = os_system_save(stream_write, s);
-    if (*out_save != OS_STATUS_OK)
+    if (*out_save != 0)
         return *out_save;
     os_shutdown();
     boot(tar, tar_size);
@@ -304,7 +305,7 @@ int main(void)
     uint32_t tar_size = 0;
     uint32_t changed_size = 0;
     Stream s = {0};
-    OsStatus saved = OS_STATUS_OK;
+    int saved = 0;
     uint32_t i;
 
     l = fopen("system_snapshot.log", "w");
@@ -347,8 +348,8 @@ int main(void)
     ok(state_of(2) == OS_TASK_WAITING && state_of(3) == OS_TASK_WAITING && state_of(5) == OS_TASK_WAITING &&
            state_of(6) == OS_TASK_WAITING,
        "at the save the locker sleeps holding the mutex, the contender, the parent and the reader wait");
-    ok(os_task_swap_out(os_task_find_by_id(g_ids[1])) == OS_STATUS_OK, "the consumer is swapped out of RAM");
-    ok(sleep_and_wake(&s, tar, tar_size, 0U, &saved) == OS_STATUS_OK && saved == OS_STATUS_OK,
+    ok(os_task_swap_out(os_task_find_by_id(g_ids[1])) == 0, "the consumer is swapped out of RAM");
+    ok(sleep_and_wake(&s, tar, tar_size, 0U, &saved) == 0 && saved == 0,
        "the system is saved, the kernel shut down, started again and restored");
     printf("  stream: %u bytes\n", s.n);
     ok(os_get_task_count() > 0U && os_queue_find_by_id(g_queue_id) != NULL &&
@@ -356,7 +357,7 @@ int main(void)
        "the host finds its queue by the id it had");
     {
         OsQueueHandle extra = NULL;
-        ok(os_queue_create(&extra, 4U, 1U) == OS_STATUS_OK && os_queue_get_id(extra) != g_queue_id &&
+        ok(os_queue_create(&extra, 4U, 1U) == 0 && os_queue_get_id(extra) != g_queue_id &&
                os_queue_find_by_id(g_queue_id) != extra,
            "an object made after the restore gets an id of its own");
         os_queue_delete(extra);
@@ -377,7 +378,7 @@ int main(void)
         for (i = 0; i < 2000U && !all_dead(); i++)
         {
             step();
-            if (sleep_and_wake(&s, tar, tar_size, 0U, &saved) != OS_STATUS_OK)
+            if (sleep_and_wake(&s, tar, tar_size, 0U, &saved) != 0)
             {
                 all_ok = 0;
                 break;
@@ -403,7 +404,7 @@ int main(void)
         g_ids[0] = os_task_get_id(sleeper);
         for (i = 0; i < 30U; i++)
             step();
-        ok(sleep_and_wake(&s, tar, tar_size, 50U, &saved) == OS_STATUS_OK, "a sleeper saved 30 ms into 100 ms, asleep 50 ms");
+        ok(sleep_and_wake(&s, tar, tar_size, 50U, &saved) == 0, "a sleeper saved 30 ms into 100 ms, asleep 50 ms");
         for (ticks = 0; ticks < 200U && os_task_get_state(os_task_find_by_id(g_ids[0])) != OS_TASK_DEAD; ticks++)
             step();
         took = result_of(g_ids[0]);
@@ -419,7 +420,7 @@ int main(void)
     for (i = 0; i < 10U; i++)
         step();
     s.n = 0;
-    ok(os_system_save(stream_write, &s) == OS_STATUS_OK, "save mid-way again");
+    ok(os_system_save(stream_write, &s) == 0, "save mid-way again");
     os_shutdown();
 
     /* Cut or of another version: nothing is restored, and the kernel works. */
@@ -430,11 +431,11 @@ int main(void)
         cut.n = s.n / 2U;
         cut.at = 0;
         boot(tar, tar_size);
-        ok(os_system_restore(stream_read, &cut, find, NULL, 0U) != OS_STATUS_OK && os_get_task_count() == 0U &&
+        ok(os_system_restore(stream_read, &cut, find, NULL, 0U) != 0 && os_get_task_count() == 0U &&
                os_queue_find_by_id(g_queue_id) == NULL,
            "a cut stream restores nothing");
         ok(os_task_create(&t, g_module.d, g_module.n, "app_main", "after", 0U, OS_TASK_PRIORITY_NORMAL) ==
-               OS_STATUS_OK && os_task_get_id(t) == 1U,
+               0 && os_task_get_id(t) == 1U,
            "and the kernel starts tasks as if new");
         for (i = 0; i < 100U && os_task_get_state(t) != OS_TASK_DEAD; i++)
             step();
@@ -447,7 +448,7 @@ int main(void)
         other.d[4] ^= 0x7FU;
         other.at = 0;
         boot(tar, tar_size);
-        ok(os_system_restore(stream_read, &other, find, NULL, 0U) != OS_STATUS_OK && os_get_task_count() == 0U,
+        ok(os_system_restore(stream_read, &other, find, NULL, 0U) != 0 && os_get_task_count() == 0U,
            "a stream of another version restores nothing");
         os_shutdown();
         free(other.d);
@@ -461,7 +462,7 @@ int main(void)
         s.at = 0;
         boot(changed_tar, changed_size);
         g_change_name = "locker";
-        ok(os_system_restore(stream_read, &s, find, NULL, 0U) == OS_STATUS_OK, "restore after the world changed");
+        ok(os_system_restore(stream_read, &s, find, NULL, 0U) == 0, "restore after the world changed");
         g_change_name = NULL;
         locker = os_task_find_by_id(g_ids[2]);
         reader = os_task_find_by_id(g_ids[6]);

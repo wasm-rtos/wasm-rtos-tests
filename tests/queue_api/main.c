@@ -61,17 +61,17 @@ int main(void)
     uint32_t iteration;
 
     log_file = fopen("queue_api.log", "w");
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     expect(load(&binary), "load queue_api.wasm");
 
     if (binary.data != NULL)
     {
         expect(os_task_create(&task, binary.data, binary.size, "app_main", "queue_api", 64U * 1024U,
-                              OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK &&
+                              OS_TASK_PRIORITY_NORMAL) == 0 &&
                    task != NULL,
                "create queue API task");
         for (iteration = 0U; task != NULL && iteration < 100U && os_task_get_state(task) != OS_TASK_DEAD; ++iteration)
-            expect(os_schedule() == OS_STATUS_OK, "schedule queue API task");
+            expect(os_schedule() == 0, "schedule queue API task");
         if (task != NULL)
         {
             expect(os_task_get_state(task) == OS_TASK_DEAD, "queue API task reaches DEAD");
@@ -79,7 +79,7 @@ int main(void)
             expect(os_task_get_exit_code(task) == 0U, "queue API task returned zero");
             if (os_task_get_exit_code(task) != 0U)
                 printf("     failed check %u\n", (unsigned)os_task_get_exit_code(task));
-            expect(os_task_delete(task) == OS_STATUS_OK, "delete queue API task");
+            expect(os_task_delete(task) == 0, "delete queue API task");
         }
         free(binary.data);
     }
@@ -88,10 +88,10 @@ int main(void)
         OsQueueHandle queue = NULL;
         uint32_t item = 1U;
 
-        expect(os_queue_create(&queue, sizeof(uint32_t), 3U) == OS_STATUS_OK, "create host queue with 3 slots");
+        expect(os_queue_create(&queue, sizeof(uint32_t), 3U) == 0, "create host queue with 3 slots");
         expect(os_queue_get_space(queue) == 3U && os_queue_get_count(queue) == 0U, "empty queue has 3 free slots");
-        expect(os_queue_send(queue, &item) == OS_STATUS_OK && os_queue_get_space(queue) == 2U, "a sent item takes a slot");
-        expect(os_queue_receive(queue, &item) == OS_STATUS_OK && os_queue_get_space(queue) == 3U, "a received item frees it");
+        expect(os_queue_send(queue, &item) == 0 && os_queue_get_space(queue) == 2U, "a sent item takes a slot");
+        expect(os_queue_receive(queue, &item) == 0 && os_queue_get_space(queue) == 3U, "a received item frees it");
         expect(os_queue_get_space(NULL) == 0U, "NULL queue has no space");
         os_queue_delete(queue);
     }

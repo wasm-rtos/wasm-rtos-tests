@@ -70,8 +70,8 @@ static OS_HOST_FUNCTION(notify_wait_import)
     (void)runtime;
     (void)os_host_user;
     (void)os_host_memory;
-    if (os_host_wait_begin(raw_return) != OS_STATUS_OK)
-        OS_HOST_RETURN((uint32_t)OS_STATUS_INVALID_ARGUMENT);
+    if (os_host_wait_begin(raw_return) != 0)
+        OS_HOST_RETURN((uint32_t)-WM_EINVAL);
     *raw_return = (uint32_t)os_task_notify_wait(clear_on_entry, clear_on_exit, timeout_ms);
     return os_host_wait_end();
 }
@@ -90,14 +90,14 @@ static OS_HOST_FUNCTION(notify_take_import)
     OS_HOST_RETURNS(uint32_t);
     OS_HOST_ARG(uint32_t, clear_count_on_exit);
     OS_HOST_ARG(uint32_t, timeout_ms);
-    OsStatus status;
+    int status;
     (void)runtime;
     (void)os_host_user;
     (void)os_host_memory;
-    if (os_host_wait_begin(raw_return) != OS_STATUS_OK)
+    if (os_host_wait_begin(raw_return) != 0)
         OS_HOST_RETURN(0U);
     status = os_task_notify_take(clear_count_on_exit ? 1U : 0U, timeout_ms);
-    *raw_return = status == OS_STATUS_OK ? os_task_get_last_wait_value(os_task_get_current()) : 0U;
+    *raw_return = status == 0 ? os_task_get_last_wait_value(os_task_get_current()) : 0U;
     return os_host_wait_end();
 }
 
@@ -112,7 +112,7 @@ static OS_HOST_FUNCTION(notify_import)
     (void)os_host_user;
     (void)os_host_memory;
     OS_HOST_RETURN((uint32_t)(task != NULL ? os_task_notify(task, value, (OsNotifyAction)action)
-                                        : OS_STATUS_TASK_NOT_FOUND));
+                                        : -WM_EBADH));
 }
 
 static const WmHostImport g_env[] = {{"notify", "i(iii)", notify_import},
@@ -123,10 +123,10 @@ static const WmHostImports g_env_imports = {&wm_host_imports, "env", g_env, WM_C
 
 static void register_notify_imports(void)
 {
-    expect(wm_part_attach(&g_env_imports.part) == NULL, "add notification imports");
+    expect(wm_part_attach(&g_env_imports.part) == 0, "add notification imports");
 }
 
-static OsStatus create_task(
+static int create_task(
     OsTaskHandle* out_task,
     WasmBinary* wasm,
     const char* entry,
@@ -169,32 +169,32 @@ int main(void)
         return 1;
     }
 
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     register_notify_imports();
     expect(load_wasm(&wasm), "load notification test module");
 
     if (wasm.bytes != NULL)
     {
         expect(create_task(&waiter, &wasm, "app_main_wait", "notify_waiter", 0U,
-                           OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+                           OS_TASK_PRIORITY_NORMAL) == 0,
                "create notification waiter");
-        expect(os_schedule() == OS_STATUS_OK, "notification waiter blocks");
+        expect(os_schedule() == 0, "notification waiter blocks");
         expect(os_task_get_state(waiter) == OS_TASK_WAITING,
                "notification wait enters WAITING");
 
         expect(create_task(&sender, &wasm, "app_main_sender", "notify_sender",
-                           os_task_get_id(waiter), OS_TASK_PRIORITY_HIGH) == OS_STATUS_OK,
+                           os_task_get_id(waiter), OS_TASK_PRIORITY_HIGH) == 0,
                "create WASM notification sender");
-        expect(os_schedule() == OS_STATUS_OK, "WASM sender notifies waiter");
+        expect(os_schedule() == 0, "WASM sender notifies waiter");
         expect(os_task_get_state(sender) == OS_TASK_DEAD &&
-                   os_task_get_exit_code(sender) == OS_STATUS_OK,
+                   os_task_get_exit_code(sender) == 0,
                "task notification import succeeds");
         expect(os_task_get_state(waiter) == OS_TASK_READY,
                "notification wakes waiter");
         expect(os_task_get_last_wait_value(waiter) == 0x55U,
                "kernel records notification value");
 
-        expect(os_schedule() == OS_STATUS_OK, "notification waiter resumes");
+        expect(os_schedule() == 0, "notification waiter resumes");
         expect(os_task_get_state(waiter) == OS_TASK_DEAD &&
                    os_task_get_exit_code(waiter) == 0x55U,
                "wait returns status and writes value to WASM memory");
@@ -203,12 +203,12 @@ int main(void)
                "clear-on-exit consumes notification bits");
 
         expect(create_task(&taker, &wasm, "app_main_take", "notify_take", 0U,
-                           OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+                           OS_TASK_PRIORITY_NORMAL) == 0,
                "create notification take task");
         expect(os_task_notify(taker, 3U,
-                              OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == OS_STATUS_OK,
+                              OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == 0,
                "preload notification count");
-        expect(os_schedule() == OS_STATUS_OK, "notification take runs");
+        expect(os_schedule() == 0, "notification take runs");
         expect(os_task_get_state(taker) == OS_TASK_DEAD &&
                    os_task_get_exit_code(taker) == 3U,
                "notify take returns count before decrement");
@@ -217,11 +217,11 @@ int main(void)
                "counting take decrements and consumes pending state");
 
         expect(create_task(&pending, &wasm, "app_main_pending", "notify_pending",
-                           0U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+                           0U, OS_TASK_PRIORITY_NORMAL) == 0,
                "create pending notification task");
-        expect(os_task_notify(pending, 0x3U, OS_NOTIFY_SET_BITS) == OS_STATUS_OK,
+        expect(os_task_notify(pending, 0x3U, OS_NOTIFY_SET_BITS) == 0,
                "preload pending notification bits");
-        expect(os_schedule() == OS_STATUS_OK,
+        expect(os_schedule() == 0,
                "task consumes already-pending notification");
         expect(os_task_get_state(pending) == OS_TASK_DEAD &&
                    os_task_get_exit_code(pending) == 0x3U,
@@ -231,27 +231,27 @@ int main(void)
                "notify wait consumes state without clear-on-exit");
 
         expect(create_task(&timeout, &wasm, "app_main_timeout", "notify_timeout",
-                           0U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+                           0U, OS_TASK_PRIORITY_NORMAL) == 0,
                "create notification timeout task");
-        expect(os_schedule() == OS_STATUS_OK, "notification timeout task blocks");
+        expect(os_schedule() == 0, "notification timeout task blocks");
         os_tick(4U);
         expect(os_task_get_state(timeout) == OS_TASK_WAITING,
                "notification task waits before deadline");
         os_tick(1U);
         expect(os_task_get_state(timeout) == OS_TASK_READY,
                "notification task wakes at deadline");
-        expect(os_task_get_last_wait_status(timeout) == OS_STATUS_TIMEOUT,
+        expect(os_task_get_last_wait_status(timeout) == -WM_ETIMEOUT,
                "notification timeout status is recorded");
-        expect(os_schedule() == OS_STATUS_OK, "notification timeout resumes");
-        expect(os_task_get_exit_code(timeout) == OS_STATUS_TIMEOUT,
+        expect(os_schedule() == 0, "notification timeout resumes");
+        expect(os_task_get_exit_code(timeout) == -WM_ETIMEOUT,
                "notify wait returns timeout to WASM");
 
-        expect(os_task_delete(waiter) == OS_STATUS_OK, "delete waiter");
-        expect(os_task_delete(sender) == OS_STATUS_OK, "delete sender");
-        expect(os_task_delete(taker) == OS_STATUS_OK, "delete taker");
-        expect(os_task_delete(pending) == OS_STATUS_OK,
+        expect(os_task_delete(waiter) == 0, "delete waiter");
+        expect(os_task_delete(sender) == 0, "delete sender");
+        expect(os_task_delete(taker) == 0, "delete taker");
+        expect(os_task_delete(pending) == 0,
                "delete pending notification task");
-        expect(os_task_delete(timeout) == OS_STATUS_OK,
+        expect(os_task_delete(timeout) == 0,
                "delete notification timeout task");
     }
 

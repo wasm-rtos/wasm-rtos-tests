@@ -82,8 +82,8 @@ static OS_HOST_FUNCTION(notify_wait_import)
     (void)runtime;
     (void)os_host_user;
     (void)os_host_memory;
-    if (os_host_wait_begin(raw_return) != OS_STATUS_OK)
-        OS_HOST_RETURN((uint32_t)OS_STATUS_INVALID_ARGUMENT);
+    if (os_host_wait_begin(raw_return) != 0)
+        OS_HOST_RETURN((uint32_t)-WM_EINVAL);
     *raw_return = (uint32_t)os_task_notify_wait(clear_on_entry, clear_on_exit, timeout_ms);
     return os_host_wait_end();
 }
@@ -102,14 +102,14 @@ static OS_HOST_FUNCTION(notify_take_import)
     OS_HOST_RETURNS(uint32_t);
     OS_HOST_ARG(uint32_t, clear_count_on_exit);
     OS_HOST_ARG(uint32_t, timeout_ms);
-    OsStatus status;
+    int status;
     (void)runtime;
     (void)os_host_user;
     (void)os_host_memory;
-    if (os_host_wait_begin(raw_return) != OS_STATUS_OK)
+    if (os_host_wait_begin(raw_return) != 0)
         OS_HOST_RETURN(0U);
     status = os_task_notify_take(clear_count_on_exit ? 1U : 0U, timeout_ms);
-    *raw_return = status == OS_STATUS_OK ? os_task_get_last_wait_value(os_task_get_current()) : 0U;
+    *raw_return = status == 0 ? os_task_get_last_wait_value(os_task_get_current()) : 0U;
     return os_host_wait_end();
 }
 
@@ -120,10 +120,10 @@ static const WmHostImports g_env_imports = {&wm_host_imports, "env", g_env, WM_C
 
 static void register_notify_imports(void)
 {
-    expect(wm_part_attach(&g_env_imports.part) == NULL, "add notification imports");
+    expect(wm_part_attach(&g_env_imports.part) == 0, "add notification imports");
 }
 
-static OsStatus create_task(
+static int create_task(
     OsTaskHandle* out_task,
     WasmBinary* wasm,
     const char* entry,
@@ -153,7 +153,7 @@ static void delete_task(OsTaskHandle* task)
 {
     if (*task != NULL)
     {
-        expect(os_task_delete(*task) == OS_STATUS_OK, "delete timer task");
+        expect(os_task_delete(*task) == 0, "delete timer task");
         *task = NULL;
     }
 }
@@ -161,7 +161,7 @@ static void delete_task(OsTaskHandle* task)
 static void reset_os(void)
 {
     os_shutdown();
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "reset OS for timer scenario");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "reset OS for timer scenario");
     register_notify_imports();
 }
 
@@ -198,9 +198,9 @@ static void test_wasm_timer_imports(WasmBinary* wasm)
                "app_main_wasm_timer",
                "wasm_timer",
                0U,
-               OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+               OS_TASK_PRIORITY_NORMAL) == 0,
            "create WASM timer API task");
-    expect(os_schedule() == OS_STATUS_OK,
+    expect(os_schedule() == 0,
            "WASM creates and starts one-shot timer");
     expect(os_task_get_state(task) == OS_TASK_WAITING,
            "WASM timer task waits for its timer");
@@ -213,7 +213,7 @@ static void test_wasm_timer_imports(WasmBinary* wasm)
     os_tick(1U);
     expect(os_task_get_state(task) == OS_TASK_READY,
            "WASM timer fires at exact deadline");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_state(task) == OS_TASK_DEAD &&
                os_task_get_exit_code(task) == 0x5aU,
            "WASM timer counts one expiration");
@@ -235,9 +235,9 @@ static void test_exact_deadline_and_timeout_tie(WasmBinary* wasm)
                "app_main_wait_timeout",
                "timer_timeout_tie",
                5U,
-               OS_TASK_PRIORITY_HIGH) == OS_STATUS_OK,
+               OS_TASK_PRIORITY_HIGH) == 0,
            "create timer timeout-tie task");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_state(task) == OS_TASK_WAITING,
            "notification task waits with timeout");
     expect(os_get_next_wakeup_ms() == 5U,
@@ -248,14 +248,14 @@ static void test_exact_deadline_and_timeout_tie(WasmBinary* wasm)
                0U,
                task,
                0x77U,
-               OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == OS_STATUS_OK,
+               OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == 0,
            "create host one-shot timer");
     timer_id = os_timer_get_id(timer);
     expect(timer_id != 0U && os_timer_find_by_id(timer_id) == timer,
            "timer ID resolves to handle");
     expect(!os_timer_is_active(timer) && os_timer_get_period_ms(timer) == 5U,
            "new timer is inactive with requested period");
-    expect(os_timer_start(timer) == OS_STATUS_OK,
+    expect(os_timer_start(timer) == 0,
            "start host one-shot timer");
 
     os_tick(4U);
@@ -264,11 +264,11 @@ static void test_exact_deadline_and_timeout_tie(WasmBinary* wasm)
            "one-shot timer waits until exact deadline");
     os_tick(1U);
     expect(os_task_get_state(task) == OS_TASK_READY &&
-               os_task_get_last_wait_status(task) == OS_STATUS_OK,
+               os_task_get_last_wait_status(task) == 0,
            "timer notification wins an equal timeout deadline");
     expect(!os_timer_is_active(timer),
            "one-shot timer becomes inactive before notification resumes");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_exit_code(task) == 0x77U,
            "one-shot notification reaches WASM task");
     expect(os_get_timer_count() == 0U &&
@@ -289,9 +289,9 @@ static void test_timer_controls(WasmBinary* wasm)
                "app_main_wait_forever",
                "timer_controls",
                0U,
-               OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+               OS_TASK_PRIORITY_NORMAL) == 0,
            "create timer-control waiter");
-    expect(os_schedule() == OS_STATUS_OK,
+    expect(os_schedule() == 0,
            "timer-control waiter blocks");
     expect(os_timer_create(
                &timer,
@@ -299,35 +299,35 @@ static void test_timer_controls(WasmBinary* wasm)
                0U,
                task,
                0x33U,
-               OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == OS_STATUS_OK,
+               OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == 0,
            "create controllable timer");
-    expect(os_timer_start(timer) == OS_STATUS_OK,
+    expect(os_timer_start(timer) == 0,
            "start controllable timer");
     os_tick(2U);
-    expect(os_timer_reset(timer) == OS_STATUS_OK &&
+    expect(os_timer_reset(timer) == 0 &&
                os_get_next_wakeup_ms() == 5U,
            "reset restarts timer from current time");
     os_tick(4U);
     expect(os_task_get_state(task) == OS_TASK_WAITING,
            "reset timer remains pending before new deadline");
-    expect(os_timer_change_period(timer, 3U) == OS_STATUS_OK &&
+    expect(os_timer_change_period(timer, 3U) == 0 &&
                os_timer_get_period_ms(timer) == 3U &&
                os_get_next_wakeup_ms() == 3U,
            "change period restarts active timer");
     os_tick(2U);
-    expect(os_timer_stop(timer) == OS_STATUS_OK &&
+    expect(os_timer_stop(timer) == 0 &&
                !os_timer_is_active(timer) &&
                os_get_next_wakeup_ms() == OS_WAIT_FOREVER,
            "stop removes timer from nearest wakeup");
     os_tick(100U);
     expect(os_task_get_state(task) == OS_TASK_WAITING,
            "stopped timer does not notify task");
-    expect(os_timer_start(timer) == OS_STATUS_OK,
+    expect(os_timer_start(timer) == 0,
            "restart stopped timer");
     os_tick(3U);
     expect(os_task_get_state(task) == OS_TASK_READY,
            "restarted timer uses changed period");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_exit_code(task) == 0x33U,
            "restarted timer delivers notification");
     delete_task(&task);
@@ -345,9 +345,9 @@ static void test_auto_reload_coalescing(WasmBinary* wasm)
                "app_main_take_twice",
                "auto_reload",
                0U,
-               OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+               OS_TASK_PRIORITY_NORMAL) == 0,
            "create auto-reload notification task");
-    expect(os_schedule() == OS_STATUS_OK,
+    expect(os_schedule() == 0,
            "auto-reload task waits for first period");
     expect(os_timer_create(
                &timer,
@@ -355,8 +355,8 @@ static void test_auto_reload_coalescing(WasmBinary* wasm)
                1U,
                task,
                0U,
-               OS_NOTIFY_INCREMENT) == OS_STATUS_OK &&
-               os_timer_start(timer) == OS_STATUS_OK,
+               OS_NOTIFY_INCREMENT) == 0 &&
+               os_timer_start(timer) == 0,
            "start auto-reload increment timer");
 
     os_tick(10U);
@@ -364,7 +364,7 @@ static void test_auto_reload_coalescing(WasmBinary* wasm)
            "late tick coalesces elapsed timer periods");
     expect(os_timer_is_active(timer) && os_get_next_wakeup_ms() == 2U,
            "auto-reload keeps original phase after late tick");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_state(task) == OS_TASK_WAITING,
            "task consumes one coalesced notification and waits again");
     os_tick(1U);
@@ -373,7 +373,7 @@ static void test_auto_reload_coalescing(WasmBinary* wasm)
     os_tick(1U);
     expect(os_task_get_state(task) == OS_TASK_READY,
            "phase-preserved timer fires at next boundary");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_exit_code(task) == 11U,
            "auto-reload delivers one notification per update");
     expect(os_get_timer_count() == 0U,
@@ -394,9 +394,9 @@ static void test_target_delete_and_wraparound(WasmBinary* wasm)
                "app_main_wait_forever",
                "deleted_timer_target",
                0U,
-               OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+               OS_TASK_PRIORITY_NORMAL) == 0,
            "create deletable timer target");
-    expect(os_schedule() == OS_STATUS_OK,
+    expect(os_schedule() == 0,
            "deletable timer target blocks");
     expect(os_timer_create(
                &timer,
@@ -404,8 +404,8 @@ static void test_target_delete_and_wraparound(WasmBinary* wasm)
                1U,
                task,
                0U,
-               OS_NOTIFY_INCREMENT) == OS_STATUS_OK &&
-               os_timer_start(timer) == OS_STATUS_OK,
+               OS_NOTIFY_INCREMENT) == 0 &&
+               os_timer_start(timer) == 0,
            "create timer owned by deletable target");
     timer_id = os_timer_get_id(timer);
     delete_task(&task);
@@ -424,9 +424,9 @@ static void test_target_delete_and_wraparound(WasmBinary* wasm)
                "app_main_wait_forever",
                "timer_wraparound",
                0U,
-               OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+               OS_TASK_PRIORITY_NORMAL) == 0,
            "create wraparound timer target");
-    expect(os_schedule() == OS_STATUS_OK,
+    expect(os_schedule() == 0,
            "wraparound timer target blocks");
     expect(os_timer_create(
                &timer,
@@ -434,8 +434,8 @@ static void test_target_delete_and_wraparound(WasmBinary* wasm)
                0U,
                task,
                0x66U,
-               OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == OS_STATUS_OK &&
-               os_timer_start(timer) == OS_STATUS_OK,
+               OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == 0 &&
+               os_timer_start(timer) == 0,
            "start timer across tick wraparound");
     os_tick(4U);
     expect(os_get_tick_ms() == 1U &&
@@ -445,7 +445,7 @@ static void test_target_delete_and_wraparound(WasmBinary* wasm)
     expect(os_get_tick_ms() == 2U &&
                os_task_get_state(task) == OS_TASK_READY,
            "wrapped timer fires at modular deadline");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_exit_code(task) == 0x66U,
            "wrapped timer delivers notification");
     delete_task(&task);
@@ -464,9 +464,9 @@ static void test_large_tick_delta(WasmBinary* wasm)
                "app_main_wait_forever",
                "large_tick_delta",
                0U,
-               OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+               OS_TASK_PRIORITY_NORMAL) == 0,
            "create large-delta timer target");
-    expect(os_schedule() == OS_STATUS_OK,
+    expect(os_schedule() == 0,
            "large-delta timer target blocks");
     expect(os_timer_create(
                &timer,
@@ -474,8 +474,8 @@ static void test_large_tick_delta(WasmBinary* wasm)
                0U,
                task,
                0x44U,
-               OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == OS_STATUS_OK &&
-               os_timer_start(timer) == OS_STATUS_OK,
+               OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == 0 &&
+               os_timer_start(timer) == 0,
            "start timer before large tick delta");
 
     os_tick(delta_ms);
@@ -484,7 +484,7 @@ static void test_large_tick_delta(WasmBinary* wasm)
     expect(os_task_get_state(task) == OS_TASK_READY &&
                !os_timer_is_active(timer),
            "large tick delta expires one-shot timer");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_exit_code(task) == 0x44U,
            "large-delta timer notification reaches task");
     delete_task(&task);
@@ -505,7 +505,7 @@ static void test_snapshot_timer_guard(WasmBinary* wasm)
                "app_main_wait_forever",
                "timer_snapshot_guard",
                0U,
-               OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+               OS_TASK_PRIORITY_NORMAL) == 0,
            "create READY task for timer snapshot guard");
     expect(os_timer_create(
                &timer,
@@ -513,15 +513,15 @@ static void test_snapshot_timer_guard(WasmBinary* wasm)
                0U,
                task,
                0x45U,
-               OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == OS_STATUS_OK,
+               OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == 0,
            "attach inactive timer to READY task");
-    expect(os_task_get_snapshot_size(task, &snapshot_size) == OS_STATUS_BUSY,
+    expect(os_task_get_snapshot_size(task, &snapshot_size) == -WM_EBUSY,
            "reject snapshot size while timer is attached");
     expect(os_task_save_snapshot(
                task,
                &snapshot_byte,
                sizeof(snapshot_byte),
-               &written) == OS_STATUS_BUSY,
+               &written) == -WM_EBUSY,
            "reject snapshot save while timer is attached");
     delete_task(&task);
 }
@@ -539,7 +539,7 @@ static void test_clock_sync_before_timer_deadline(WasmBinary* wasm)
     port.arm_wakeup = fake_arm_wakeup;
     port.cancel_wakeup = fake_cancel_wakeup;
     port.context = &clock;
-    expect(os_clock_port_set(&port) == OS_STATUS_OK,
+    expect(os_clock_port_set(&port) == 0,
            "register clock for stale-deadline regression");
     expect(create_task(
                &task,
@@ -547,9 +547,9 @@ static void test_clock_sync_before_timer_deadline(WasmBinary* wasm)
                "app_main_wait_forever",
                "clock_sync_target",
                0U,
-               OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+               OS_TASK_PRIORITY_NORMAL) == 0,
            "create clock-sync timer target");
-    expect(os_schedule() == OS_STATUS_OK,
+    expect(os_schedule() == 0,
            "clock-sync timer target blocks");
     expect(os_timer_create(
                &timer,
@@ -557,38 +557,38 @@ static void test_clock_sync_before_timer_deadline(WasmBinary* wasm)
                0U,
                task,
                0x55U,
-               OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == OS_STATUS_OK,
+               OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == 0,
            "create timer before stale clock interval");
 
     clock.now_ms = 3100U;
-    expect(os_timer_start(timer) == OS_STATUS_OK &&
+    expect(os_timer_start(timer) == 0 &&
                os_get_tick_ms() == 100U &&
                os_task_get_state(task) == OS_TASK_WAITING &&
                os_timer_is_active(timer) &&
                clock.last_delay_ms == 5U,
            "timer start synchronizes clock before deadline");
-    expect(os_clock_poll() == OS_STATUS_OK &&
+    expect(os_clock_poll() == 0 &&
                os_task_get_state(task) == OS_TASK_WAITING &&
                os_get_next_wakeup_ms() == 5U,
            "immediate poll does not expire synchronized timer");
 
     clock.now_ms = 3102U;
-    expect(os_timer_change_period(timer, 5U) == OS_STATUS_OK &&
+    expect(os_timer_change_period(timer, 5U) == 0 &&
                os_get_tick_ms() == 102U &&
                os_get_next_wakeup_ms() == 5U &&
                clock.last_delay_ms == 5U,
            "period change synchronizes clock before restart");
     clock.now_ms = 3106U;
-    expect(os_clock_poll() == OS_STATUS_OK &&
+    expect(os_clock_poll() == 0 &&
                os_task_get_state(task) == OS_TASK_WAITING &&
                os_get_next_wakeup_ms() == 1U,
            "restarted timer remains pending before synchronized deadline");
     clock.armed = 0U;
     clock.now_ms = 3107U;
-    expect(os_clock_wakeup() == OS_STATUS_OK &&
+    expect(os_clock_wakeup() == 0 &&
                os_task_get_state(task) == OS_TASK_READY,
            "synchronized timer expires at new deadline");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_exit_code(task) == 0x55U,
            "synchronized timer notification reaches task");
     delete_task(&task);
@@ -609,14 +609,14 @@ static void test_tickless_clock_port(WasmBinary* wasm)
     invalid_port.arm_wakeup = fake_arm_wakeup;
     invalid_port.cancel_wakeup = NULL;
     invalid_port.context = &clock;
-    expect(os_clock_port_set(&invalid_port) == OS_STATUS_INVALID_ARGUMENT,
+    expect(os_clock_port_set(&invalid_port) == -WM_EINVAL,
            "reject incomplete tickless clock port");
 
     port.now_ms = fake_now_ms;
     port.arm_wakeup = fake_arm_wakeup;
     port.cancel_wakeup = fake_cancel_wakeup;
     port.context = &clock;
-    expect(os_clock_port_set(&port) == OS_STATUS_OK &&
+    expect(os_clock_port_set(&port) == 0 &&
                os_clock_is_tickless() && os_get_tick_ms() == 0U,
            "register tickless clock and establish baseline");
     expect(create_task(
@@ -625,9 +625,9 @@ static void test_tickless_clock_port(WasmBinary* wasm)
                "app_main_wait_forever",
                "tickless_target",
                0U,
-               OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+               OS_TASK_PRIORITY_NORMAL) == 0,
            "create tickless timer target");
-    expect(os_schedule() == OS_STATUS_OK,
+    expect(os_schedule() == 0,
            "tickless target blocks");
     expect(os_timer_create(
                &timer,
@@ -635,44 +635,44 @@ static void test_tickless_clock_port(WasmBinary* wasm)
                0U,
                task,
                0x88U,
-               OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == OS_STATUS_OK &&
-               os_timer_start(timer) == OS_STATUS_OK,
+               OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == 0 &&
+               os_timer_start(timer) == 0,
            "start timer through tickless port");
     expect(clock.armed && clock.arm_count == 1U &&
                clock.last_delay_ms == 5U,
            "hardware alarm receives nearest deadline");
-    expect(os_timer_stop(timer) == OS_STATUS_OK &&
+    expect(os_timer_stop(timer) == 0 &&
                !clock.armed && clock.cancel_count == 1U,
            "stopping nearest timer cancels hardware alarm");
-    expect(os_timer_start(timer) == OS_STATUS_OK &&
+    expect(os_timer_start(timer) == 0 &&
                clock.armed && clock.arm_count == 2U &&
                clock.last_delay_ms == 5U,
            "restarting timer rearms hardware alarm");
 
     clock.now_ms = 1002U;
-    expect(os_schedule() == OS_STATUS_NO_READY_TASKS &&
+    expect(os_schedule() == -WM_EEMPTY &&
                os_get_tick_ms() == 2U && clock.arm_count == 2U,
            "scheduler polls absolute clock without periodic os_tick");
 
     clock.armed = 0U;
     clock.now_ms = 1003U;
-    expect(os_clock_wakeup() == OS_STATUS_OK &&
+    expect(os_clock_wakeup() == 0 &&
                clock.armed && clock.arm_count == 3U &&
                clock.last_delay_ms == 2U,
            "early hardware wake rearms remaining deadline");
 
     clock.armed = 0U;
-    expect(os_clock_wakeup() == OS_STATUS_OK &&
+    expect(os_clock_wakeup() == 0 &&
                clock.armed && clock.arm_count == 4U &&
                clock.last_delay_ms == 2U,
            "hardware wake before the millisecond turns rearms the same deadline");
 
     clock.armed = 0U;
     clock.now_ms = 1005U;
-    expect(os_clock_wakeup() == OS_STATUS_OK &&
+    expect(os_clock_wakeup() == 0 &&
                os_task_get_state(task) == OS_TASK_READY,
            "hardware wake advances absolute time and expires timer");
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_exit_code(task) == 0x88U,
            "tickless timer resumes target task");
     expect(!clock.armed && os_get_timer_count() == 0U,
@@ -695,7 +695,7 @@ static void test_polled_clock_fallback(WasmBinary* wasm)
     port.arm_wakeup = NULL;
     port.cancel_wakeup = NULL;
     port.context = &clock;
-    expect(os_clock_port_set(&port) == OS_STATUS_OK &&
+    expect(os_clock_port_set(&port) == 0 &&
                !os_clock_is_tickless(),
            "register clock-only polling fallback");
     expect(create_task(
@@ -704,9 +704,9 @@ static void test_polled_clock_fallback(WasmBinary* wasm)
                "app_main_wait_forever",
                "polled_clock_target",
                0U,
-               OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+               OS_TASK_PRIORITY_NORMAL) == 0,
            "create polled-clock timer target");
-    expect(os_schedule() == OS_STATUS_OK,
+    expect(os_schedule() == 0,
            "polled-clock target blocks");
     expect(os_timer_create(
                &timer,
@@ -714,16 +714,16 @@ static void test_polled_clock_fallback(WasmBinary* wasm)
                0U,
                task,
                0x99U,
-               OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == OS_STATUS_OK &&
-               os_timer_start(timer) == OS_STATUS_OK,
+               OS_NOTIFY_SET_VALUE_WITH_OVERWRITE) == 0 &&
+               os_timer_start(timer) == 0,
            "start timer without hardware alarm");
 
     clock.now_ms = 2003U;
-    expect(os_schedule() == OS_STATUS_NO_READY_TASKS &&
+    expect(os_schedule() == -WM_EEMPTY &&
                os_get_tick_ms() == 3U,
            "polling fallback tracks absolute time before deadline");
     clock.now_ms = 2004U;
-    expect(os_schedule() == OS_STATUS_OK &&
+    expect(os_schedule() == 0 &&
                os_task_get_state(task) == OS_TASK_DEAD &&
                os_task_get_exit_code(task) == 0x99U,
            "polling fallback fires timer without os_tick call");
@@ -741,7 +741,7 @@ int main(void)
         return 1;
     }
 
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     register_notify_imports();
     expect(load_wasm(&wasm), "load software timer test module");
 

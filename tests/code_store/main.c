@@ -31,30 +31,30 @@ typedef struct Flash
     uint32_t size;
 } Flash;
 
-static OsStatus flash_erase(void* context, uint32_t offset, uint32_t size)
+static int flash_erase(void* context, uint32_t offset, uint32_t size)
 {
     Flash* flash = (Flash*)context;
     if (offset % 4096U || size % 4096U || offset + size > flash->size)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     memset((uint8_t*)flash->words + offset, 0xFF, size);
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /* Flash clears bits only: a write over bytes not erased is caught. */
-static OsStatus flash_write(void* context, uint32_t offset, const void* data, uint32_t size)
+static int flash_write(void* context, uint32_t offset, const void* data, uint32_t size)
 {
     Flash* flash = (Flash*)context;
     uint8_t* to = (uint8_t*)flash->words + offset;
     const uint8_t* from = (const uint8_t*)data;
     if (offset + size > flash->size)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     for (uint32_t i = 0; i < size; ++i)
     {
         if ((to[i] & from[i]) != from[i])
-            return OS_STATUS_ERROR;
+            return -WM_EIO;
         to[i] &= from[i];
     }
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void flash_make(Flash* flash, OsCodeStore* store, uint32_t size)
@@ -97,9 +97,9 @@ static uint8_t* read_file(const char* path, uint32_t* size)
 static OsTaskHandle start(const uint8_t* bytes, uint32_t size)
 {
     OsTaskHandle task = NULL;
-    if (os_task_create(&task, bytes, size, "app_main", "code_store", 16384U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create(&task, bytes, size, "app_main", "code_store", 16384U, OS_TASK_PRIORITY_NORMAL) != 0)
         return NULL;
-    for (int i = 0; i < 200 && os_schedule() == OS_STATUS_OK; ++i)
+    for (int i = 0; i < 200 && os_schedule() == 0; ++i)
         ;
     return task;
 }
@@ -133,32 +133,32 @@ int main(void)
         return 1;
     flash_make(&flash, &store, 64U * 1024U);
 
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
-    expect(os_code_store_add(&store, 1U) == OS_STATUS_OK, "add a code store");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
+    expect(os_code_store_add(&store, 1U) == 0, "add a code store");
     task = start(bytes, size);
     expect(task != NULL, "the program runs and sleeps");
-    expect(os_code_store_get_stats(&store, &stats) == OS_STATUS_OK && stats.images == 1U && stats.mapped == 1U &&
+    expect(os_code_store_get_stats(&store, &stats) == 0 && stats.images == 1U && stats.mapped == 1U &&
                stats.used > 0U && stats.used % 4096U == 0U,
            "with nothing ready, its image is written and mapped");
     stop(task);
     task = start(bytes, size);
-    expect(os_code_store_get_stats(&store, &stats) == OS_STATUS_OK && stats.images == 1U && stats.mapped == 2U,
+    expect(os_code_store_get_stats(&store, &stats) == 0 && stats.images == 1U && stats.mapped == 2U,
            "loaded anew, the program maps the image it has");
     stop(task);
     os_shutdown();
 
     /* Restarted with the same flash: the image is still there. Then one byte of it changed. */
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS again");
-    expect(os_code_store_add(&store, 1U) == OS_STATUS_OK, "the store comes back");
-    expect(os_code_store_get_stats(&store, &stats) == OS_STATUS_OK && stats.images == 1U,
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS again");
+    expect(os_code_store_add(&store, 1U) == 0, "the store comes back");
+    expect(os_code_store_get_stats(&store, &stats) == 0 && stats.images == 1U,
            "the image is found in it after a restart");
     task = start(bytes, size);
-    expect(os_code_store_get_stats(&store, &stats) == OS_STATUS_OK && stats.mapped == 1U && stats.images == 1U,
+    expect(os_code_store_get_stats(&store, &stats) == 0 && stats.mapped == 1U && stats.images == 1U,
            "and mapped: nothing predecoded to start");
     stop(task);
     ((uint8_t*)flash.words)[64] ^= 0x01U;
     task = start(bytes, size);
-    expect(os_code_store_get_stats(&store, &stats) == OS_STATUS_OK && stats.images == 2U && stats.mapped == 2U,
+    expect(os_code_store_get_stats(&store, &stats) == 0 && stats.images == 2U && stats.mapped == 2U,
            "an image changed is refused, and a new one written and mapped");
     stop(task);
     os_shutdown();
@@ -167,12 +167,12 @@ int main(void)
     free(flash.words);
     flash_make(&flash, &store, 64U * 1024U);
     flash_make(&fast, &high, 64U * 1024U);
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS with two stores");
-    expect(os_code_store_add(&store, 1U) == OS_STATUS_OK && os_code_store_add(&high, 5U) == OS_STATUS_OK,
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS with two stores");
+    expect(os_code_store_add(&store, 1U) == 0 && os_code_store_add(&high, 5U) == 0,
            "add a store of priority 1 and one of priority 5");
-    expect(os_code_store_add(&high, 2U) == OS_STATUS_INVALID_ARGUMENT, "a store is added once");
+    expect(os_code_store_add(&high, 2U) == -WM_EINVAL, "a store is added once");
     task = start(bytes, size);
-    expect(os_code_store_get_stats(&store, &stats) == OS_STATUS_OK && os_code_store_get_stats(&high, &high_stats) == OS_STATUS_OK &&
+    expect(os_code_store_get_stats(&store, &stats) == 0 && os_code_store_get_stats(&high, &high_stats) == 0 &&
                high_stats.images == 1U && high_stats.mapped == 1U && stats.images == 0U,
            "the image goes to the store of priority 5");
     stop(task);
@@ -183,18 +183,18 @@ int main(void)
     free(fast.words);
     flash_make(&flash, &store, 64U * 1024U);
     flash_make(&fast, &high, 64U * 1024U);
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS with two stores again");
-    expect(os_code_store_add(&store, 1U) == OS_STATUS_OK && os_code_store_add(&high, 5U) == OS_STATUS_OK,
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS with two stores again");
+    expect(os_code_store_add(&store, 1U) == 0 && os_code_store_add(&high, 5U) == 0,
            "add them, priorities 1 and 5");
-    expect(os_code_store_priority(&store, 9U) == OS_STATUS_OK && os_code_store_get_stats(&store, &stats) == OS_STATUS_OK &&
+    expect(os_code_store_priority(&store, 9U) == 0 && os_code_store_get_stats(&store, &stats) == 0 &&
                stats.priority == 9U,
            "the store of priority 1 is given priority 9");
     {
         static OsCodeStore unknown;
-        expect(os_code_store_priority(&unknown, 3U) == OS_STATUS_INVALID_ARGUMENT, "a store never added has no priority to change");
+        expect(os_code_store_priority(&unknown, 3U) == -WM_EINVAL, "a store never added has no priority to change");
     }
     task = start(bytes, size);
-    expect(os_code_store_get_stats(&store, &stats) == OS_STATUS_OK && os_code_store_get_stats(&high, &high_stats) == OS_STATUS_OK &&
+    expect(os_code_store_get_stats(&store, &stats) == 0 && os_code_store_get_stats(&high, &high_stats) == 0 &&
                stats.images == 1U && high_stats.images == 0U,
            "the image goes to the store now of priority 9");
     stop(task);
@@ -203,15 +203,15 @@ int main(void)
     /* A store with no room left: erased when it is added, nothing being mapped then. */
     free(flash.words);
     flash_make(&flash, &store, 4096U);
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS with a store of one sector");
-    expect(os_code_store_add(&store, 1U) == OS_STATUS_OK, "add it");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS with a store of one sector");
+    expect(os_code_store_add(&store, 1U) == 0, "add it");
     task = start(bytes, size);
-    expect(os_code_store_get_stats(&store, &stats) == OS_STATUS_OK && stats.images == 1U && stats.used == 4096U,
+    expect(os_code_store_get_stats(&store, &stats) == 0 && stats.images == 1U && stats.used == 4096U,
            "the image fills it");
     stop(task);
     os_shutdown();
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK && os_code_store_add(&store, 1U) == OS_STATUS_OK &&
-               os_code_store_get_stats(&store, &stats) == OS_STATUS_OK && stats.images == 0U && stats.used == 0U,
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0 && os_code_store_add(&store, 1U) == 0 &&
+               os_code_store_get_stats(&store, &stats) == 0 && stats.images == 0U && stats.used == 0U,
            "added again full, it is erased");
     os_shutdown();
 
@@ -229,25 +229,25 @@ int main(void)
         WmInstance* instance = NULL;
         free(flash.words);
         flash_make(&flash, &store, 64U * 1024U);
-        expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK && os_code_store_add(&store, 1U) == OS_STATUS_OK, "initialize OS with a store, no tasks");
+        expect(os_init(g_parts, WM_COUNT(g_parts)) == 0 && os_code_store_add(&store, 1U) == 0, "initialize OS with a store, no tasks");
         wm_store = wm_store_new(NULL);
         runtime = wm_runtime_new(wm_store, 4096U, 16U);
-        expect(wm_module_load(&module, NULL, lone, sizeof(lone)) == NULL, "a module loaded by the host itself");
+        expect(wm_module_load(&module, NULL, lone, sizeof(lone)) == 0, "a module loaded by the host itself");
         wm_module_free(module);
-        expect(os_code_store_write_pending() == OS_STATUS_NO_READY_TASKS, "freed before its first instance: forgotten");
-        expect(wm_module_load(&module, NULL, lone, sizeof(lone)) == NULL &&
-                   os_code_store_write_pending() == OS_STATUS_NO_READY_TASKS,
+        expect(os_code_store_write_pending() == -WM_EEMPTY, "freed before its first instance: forgotten");
+        expect(wm_module_load(&module, NULL, lone, sizeof(lone)) == 0 &&
+                   os_code_store_write_pending() == -WM_EEMPTY,
                "loaded again: no image yet before its first instance");
-        expect(wm_instance_new(&instance, wm_store, module, runtime, NULL, NULL) == NULL &&
-                   os_code_store_write_pending() == OS_STATUS_OK && os_code_store_get_stats(&store, &stats) == OS_STATUS_OK &&
+        expect(wm_instance_new(&instance, wm_store, module, runtime, NULL, NULL) == 0 &&
+                   os_code_store_write_pending() == 0 && os_code_store_get_stats(&store, &stats) == 0 &&
                    stats.images == 1U && stats.mapped == 1U,
                "with an instance, its image is written and mapped");
-        expect(os_code_store_write_pending() == OS_STATUS_NO_READY_TASKS, "and it wants none more");
+        expect(os_code_store_write_pending() == -WM_EEMPTY, "and it wants none more");
         wm_instance_free(instance);
         wm_module_free(module);
-        expect(wm_module_load(&module, NULL, lone, sizeof(lone)) == NULL &&
-                   os_code_store_get_stats(&store, &stats) == OS_STATUS_OK && stats.mapped == 2U &&
-                   os_code_store_write_pending() == OS_STATUS_NO_READY_TASKS,
+        expect(wm_module_load(&module, NULL, lone, sizeof(lone)) == 0 &&
+                   os_code_store_get_stats(&store, &stats) == 0 && stats.mapped == 2U &&
+                   os_code_store_write_pending() == -WM_EEMPTY,
                "loaded anew, it maps the image it has");
         wm_module_free(module);
         wm_runtime_free(runtime);

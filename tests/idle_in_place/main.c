@@ -63,13 +63,13 @@ static size_t run(const Binary* binary, uint32_t priority, uint32_t raise_at, ui
     *exit_code = 0xFFFFFFFFu;
     *slices = 0;
     wm_code_cache_trim(0U);
-    if (os_task_create(&task, binary->data, binary->size, "app_main", "idle", 64U * 1024U, priority) != OS_STATUS_OK)
+    if (os_task_create(&task, binary->data, binary->size, "app_main", "idle", 64U * 1024U, priority) != 0)
         return (size_t)-1;
     for (i = 0; i < 1000000U && os_task_get_state(task) != OS_TASK_DEAD; ++i)
     {
         if (raise_at && i == raise_at)
             os_task_set_priority(task, OS_TASK_PRIORITY_NORMAL);
-        if (os_schedule() != OS_STATUS_OK)
+        if (os_schedule() != 0)
             break;
         if (wm_code_cache_bytes() > most)
             most = wm_code_cache_bytes();
@@ -90,7 +90,7 @@ int main(void)
     size_t normal, idle, raised;
 
     log_file = fopen("idle_in_place.log", "w");
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     expect(load(&binary), "load idle_in_place.wasm");
     if (binary.data)
     {

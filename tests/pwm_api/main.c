@@ -63,27 +63,27 @@ typedef struct
 static FakePwm g_pwm[8];
 static uint32_t g_gpio_flags[8];
 
-static OsStatus gpio_configure(void* context, uint32_t pin, uint32_t flags)
+static int gpio_configure(void* context, uint32_t pin, uint32_t flags)
 {
     (void)context;
     g_gpio_flags[pin] = flags;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_write(void* context, uint32_t pin, uint8_t level)
+static int gpio_write(void* context, uint32_t pin, uint8_t level)
 {
     (void)context;
     (void)pin;
     (void)level;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_read(void* context, uint32_t pin, uint8_t* out_level)
+static int gpio_read(void* context, uint32_t pin, uint8_t* out_level)
 {
     (void)context;
     (void)pin;
     *out_level = 0U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static uint32_t running_count(void)
@@ -95,31 +95,31 @@ static uint32_t running_count(void)
 }
 
 /* Frequencies are multiples of 10 Hz on this hardware. */
-static OsStatus pwm_start(void* context, uint32_t pin, uint32_t frequency_hz, uint32_t duty, uint32_t* out_frequency_hz)
+static int pwm_start(void* context, uint32_t pin, uint32_t frequency_hz, uint32_t duty, uint32_t* out_frequency_hz)
 {
     (void)context;
     if (running_count() >= 2U)
-        return OS_STATUS_LIMIT_REACHED;
+        return -WM_ELIMIT;
     g_pwm[pin].running = 1U;
     g_pwm[pin].frequency = frequency_hz / 10U * 10U;
     g_pwm[pin].duty = duty;
     *out_frequency_hz = g_pwm[pin].frequency;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus pwm_set_duty(void* context, uint32_t pin, uint32_t duty)
+static int pwm_set_duty(void* context, uint32_t pin, uint32_t duty)
 {
     (void)context;
     g_pwm[pin].duty = duty;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus pwm_set_frequency(void* context, uint32_t pin, uint32_t frequency_hz, uint32_t* out_frequency_hz)
+static int pwm_set_frequency(void* context, uint32_t pin, uint32_t frequency_hz, uint32_t* out_frequency_hz)
 {
     (void)context;
     g_pwm[pin].frequency = frequency_hz / 10U * 10U;
     *out_frequency_hz = g_pwm[pin].frequency;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void pwm_stop(void* context, uint32_t pin)
@@ -146,9 +146,9 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     OsValue v;
     int32_t result = -100000;
     for (uint32_t i = 0; t && i < 1000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(10U);
-    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == OS_STATUS_OK)
+    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == 0)
         result = (int32_t)v.value.i32;
     printf("     %s returned %d\n", entry, (int)result);
     if (t)
@@ -168,18 +168,18 @@ int main(void)
     OsTaskHandle t = NULL;
 
     l = fopen("pwm_api.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load pwm_api.wasm");
     if (!b.d)
         return 1;
-    ok(hw_gpio_port_set(&gpio) == OS_STATUS_OK &&
-           hw_gpio_add_pin("led", 2U, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PWM, HW_GPIO_ACTIVE_LOW) == OS_STATUS_OK &&
-           hw_gpio_add_pin("motor", 4U, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PWM, 0U) == OS_STATUS_OK &&
-           hw_gpio_add_pin("gpio7", 7U, HW_GPIO_CAN_ALL, 0U) == OS_STATUS_OK &&
-           hw_gpio_add_pin("button", 0U, HW_GPIO_CAN_INPUT, 0U) == OS_STATUS_OK,
+    ok(hw_gpio_port_set(&gpio) == 0 &&
+           hw_gpio_add_pin("led", 2U, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PWM, HW_GPIO_ACTIVE_LOW) == 0 &&
+           hw_gpio_add_pin("motor", 4U, HW_GPIO_CAN_OUTPUT | HW_GPIO_CAN_PWM, 0U) == 0 &&
+           hw_gpio_add_pin("gpio7", 7U, HW_GPIO_CAN_ALL, 0U) == 0 &&
+           hw_gpio_add_pin("button", 0U, HW_GPIO_CAN_INPUT, 0U) == 0,
        "pins: an active-low LED and a motor driver that can do PWM, a button that cannot");
     ok(finish(start(&b, "app_main_try"), "app_main_try") == -13, "without a port pwm-open returns -WR_EUNSUPPORTED");
-    ok(hw_pwm_port_set(&broken) == OS_STATUS_INVALID_ARGUMENT && hw_pwm_port_set(&pwm) == OS_STATUS_OK,
+    ok(hw_pwm_port_set(&broken) == -WM_EINVAL && hw_pwm_port_set(&pwm) == 0,
        "a port needs start, set_duty and stop");
 
     t = start(&b, "app_main_led");

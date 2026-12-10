@@ -104,15 +104,15 @@ int main(void)
     OsTaskHandle t2 = NULL;
     char expected[512];
     l = fopen("task_output.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load task_output.wasm");
-    ok(os_output_port_set(&no_write) == OS_STATUS_INVALID_ARGUMENT, "a port without write is rejected");
-    ok(os_output_port_set(&port) == OS_STATUS_OK, "install output port");
+    ok(os_output_port_set(&no_write) == -WM_EINVAL, "a port without write is rejected");
+    ok(os_output_port_set(&port) == 0, "install output port");
     if (b.d)
     {
-        ok(os_task_create(&t1, b.d, b.n, "_start", "first", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t1,
+        ok(os_task_create(&t1, b.d, b.n, "_start", "first", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t1,
            "create first task");
-        ok(os_task_create(&t2, b.d, b.n, "_start", "second", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t2,
+        ok(os_task_create(&t2, b.d, b.n, "_start", "second", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t2,
            "create second task");
         if (t1 && t2)
         {
@@ -128,14 +128,14 @@ int main(void)
             ok(strcmp(capture.text, expected) == 0, "output carries the writer's task id and fd, in order");
             if (strcmp(capture.text, expected) != 0)
                 printf("got:\n%s\nexpected:\n%s\n", capture.text, expected);
-            ok(os_task_delete(t1) == OS_STATUS_OK && os_task_delete(t2) == OS_STATUS_OK, "delete tasks");
+            ok(os_task_delete(t1) == 0 && os_task_delete(t2) == 0, "delete tasks");
         }
 
         /* Without a port, output goes to the C library again. */
-        ok(os_output_port_set(NULL) == OS_STATUS_OK, "remove output port");
+        ok(os_output_port_set(NULL) == 0, "remove output port");
         capture.writes = 0U;
         t1 = NULL;
-        ok(os_task_create(&t1, b.d, b.n, "_start", "plain", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t1,
+        ok(os_task_create(&t1, b.d, b.n, "_start", "plain", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t1,
            "create task without a port");
         if (t1)
         {
@@ -145,9 +145,9 @@ int main(void)
         }
 
         /* os_init clears the port. */
-        ok(os_output_port_set(&port) == OS_STATUS_OK && os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "reinitialize with a port set");
+        ok(os_output_port_set(&port) == 0 && os_init(g_parts, WM_COUNT(g_parts)) == 0, "reinitialize with a port set");
         t1 = NULL;
-        if (os_task_create(&t1, b.d, b.n, "_start", "after_init", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK)
+        if (os_task_create(&t1, b.d, b.n, "_start", "after_init", 65536U, OS_TASK_PRIORITY_NORMAL) == 0)
         {
             run_until_dead(t1, t1);
             ok(capture.writes == 0U, "os_init clears the output port");

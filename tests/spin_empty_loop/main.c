@@ -60,21 +60,21 @@ int main(void)
     /* A loop that is never preempted would hang; fail instead. */
     alarm(30);
     l = fopen("spin_empty_loop.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load spin_empty_loop.wasm");
     if (b.d)
     {
-        ok(os_task_create(&first, b.d, b.n, "app_main", "first", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && first,
+        ok(os_task_create(&first, b.d, b.n, "app_main", "first", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && first,
            "create first empty-loop task");
-        ok(os_task_create(&second, b.d, b.n, "app_main", "second", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && second,
+        ok(os_task_create(&second, b.d, b.n, "app_main", "second", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && second,
            "create second empty-loop task");
         for (i = 0; i < 10U; i++)
-            ok(os_schedule() == OS_STATUS_OK, "slice returns to the scheduler");
+            ok(os_schedule() == 0, "slice returns to the scheduler");
         ok(first && os_task_get_run_count(first) == 5U, "first task got half of the slices");
         ok(second && os_task_get_run_count(second) == 5U, "second task got half of the slices");
         ok(first && os_task_get_state(first) != OS_TASK_DEAD, "first task is still looping");
-        ok(os_task_delete(first) == OS_STATUS_OK, "delete first task");
-        ok(os_task_delete(second) == OS_STATUS_OK, "delete second task");
+        ok(os_task_delete(first) == 0, "delete first task");
+        ok(os_task_delete(second) == 0, "delete second task");
         free(b.d);
     }
     ok(os_get_task_count() == 0U, "clean OS state");

@@ -51,7 +51,7 @@ static int load(Bin* b)
 static OsTaskHandle create(Bin* b, const char* entry, const char* name, OsValue* args, uint32_t argc)
 {
     OsTaskHandle t = NULL;
-    if (os_task_create_with_args(&t, b->d, b->n, entry, args, argc, name, 65536U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create_with_args(&t, b->d, b->n, entry, args, argc, name, 65536U, OS_TASK_PRIORITY_NORMAL) != 0)
         return NULL;
     return t;
 }
@@ -65,7 +65,7 @@ static OS_HOST_FUNCTION(host_yield)
     (void)os_host_slot;
     (void)os_host_memory;
     os_task_yield();
-    return NULL;
+    return 0;
 }
 
 static OS_HOST_FUNCTION(host_preempt)
@@ -75,7 +75,7 @@ static OS_HOST_FUNCTION(host_preempt)
     (void)os_host_slot;
     (void)os_host_memory;
     os_request_preempt();
-    return NULL;
+    return 0;
 }
 
 static OS_HOST_FUNCTION(host_publish)
@@ -85,7 +85,7 @@ static OS_HOST_FUNCTION(host_publish)
     (void)os_host_user;
     (void)os_host_memory;
     g_counter_address = address;
-    return NULL;
+    return 0;
 }
 
 /* Returns the number of slices until the task died, or 0 if it never did. */
@@ -126,13 +126,13 @@ int main(void)
     uint32_t next_slice = 0U;
 
     l = fopen("host_yield_preempt.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
-    ok(wm_part_attach(&g_env_imports.part) == NULL, "add the host's imports");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
+    ok(wm_part_attach(&g_env_imports.part) == 0, "add the host's imports");
     ok(load(&b), "load host_yield_preempt.wasm");
     if (!b.d)
         return 1;
 
-    ok(os_task_yield() == OS_STATUS_TASK_NOT_FOUND, "yield outside a task is rejected");
+    ok(os_task_yield() == -WM_EBADH, "yield outside a task is rejected");
 
     /* os_task_yield inside a host import ends the caller's slice. */
     arg.type = OS_VALUE_TYPE_I32;
@@ -140,14 +140,14 @@ int main(void)
     t = create(&b, "app_main_yield", "yielder", &arg, 1U);
     ok(t != NULL, "create task that yields 3 times");
     ok(slices_until_dead(t) == 4U, "each yield ends a slice: 3 yields + 1 return = 4 slices");
-    ok(os_task_get_return_value(t, &result) == OS_STATUS_OK && result.value.i32 == 3U, "task finished all rounds");
+    ok(os_task_get_return_value(t, &result) == 0 && result.value.i32 == 3U, "task finished all rounds");
     os_task_delete(t);
 
     /* os_request_preempt inside a host import does the same. */
     t = create(&b, "app_main_preempt", "preempted", &arg, 1U);
     ok(t != NULL, "create task that requests preemption 3 times");
     ok(slices_until_dead(t) == 4U, "each request ends a slice: 4 slices");
-    ok(os_task_get_return_value(t, &result) == OS_STATUS_OK && result.value.i32 == 3U, "task finished all rounds");
+    ok(os_task_get_return_value(t, &result) == 0 && result.value.i32 == 3U, "task finished all rounds");
     os_task_delete(t);
 
     /* Requested between slices (as an interrupt would), it cuts the next slice short once. */

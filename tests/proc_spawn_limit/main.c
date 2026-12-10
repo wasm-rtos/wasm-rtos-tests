@@ -53,7 +53,7 @@ static int load(Bin* b)
 static int32_t return_i32(OsTaskHandle t)
 {
     OsValue v;
-    if (os_task_get_return_value(t, &v) != OS_STATUS_OK || v.type != OS_VALUE_TYPE_I32)
+    if (os_task_get_return_value(t, &v) != 0 || v.type != OS_VALUE_TYPE_I32)
         return -1000;
     return (int32_t)v.value.i32;
 }
@@ -75,12 +75,12 @@ int main(void)
     OsTaskHandle t = NULL;
     uint32_t i;
     l = fopen("proc_spawn_limit.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     os_processes_add();
     ok(load(&b), "load proc_spawn_limit.wasm");
     if (b.d)
     {
-        ok(os_task_create(&t, b.d, b.n, NULL, "parent", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+        ok(os_task_create(&t, b.d, b.n, NULL, "parent", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
            "create parent task");
         for (i = 0; t && i < 5000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
             os_schedule();
@@ -88,7 +88,7 @@ int main(void)
         {
             printf("spawns before refusal: %d\n", (int)return_i32(t));
             ok(os_task_get_state(t) == OS_TASK_DEAD, "parent finishes");
-            ok(return_i32(t) == 16, "exactly 16 spawns succeed, then OS_STATUS_LIMIT_REACHED");
+            ok(return_i32(t) == 16, "exactly 16 spawns succeed, then -WM_ELIMIT");
             ok(os_get_task_count() == 16U, "all 16 spawned processes keep running after the parent");
         }
         free(b.d);

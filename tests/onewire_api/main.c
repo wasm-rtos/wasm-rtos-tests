@@ -262,7 +262,7 @@ static void end_conversions(uint8_t powered)
 
 static char g_shape[96];
 
-static OsStatus ow_transaction(void* context, uint32_t bus, const HwOneWireOp* ops, uint32_t count)
+static int ow_transaction(void* context, uint32_t bus, const HwOneWireOp* ops, uint32_t count)
 {
     uint8_t powered = 0U;
     uint8_t background = 0U;
@@ -270,7 +270,7 @@ static OsStatus ow_transaction(void* context, uint32_t bus, const HwOneWireOp* o
     uint32_t i;
     (void)context;
     if (bus != 1U)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     g_transactions++;
     g_power_on = 0U;
     g_shape[0] = '\0';
@@ -279,7 +279,7 @@ static OsStatus ow_transaction(void* context, uint32_t bus, const HwOneWireOp* o
                                  "?WRwrPZ"[ops[i].kind < 7U ? ops[i].kind : 0U], (unsigned)ops[i].length);
     for (i = 0; i < count; i++)
         if (ops[i].kind == HW_ONEWIRE_POWER && !g_power_supported)
-            return OS_STATUS_UNSUPPORTED;
+            return -WM_EUNSUPPORTED;
     for (i = 0; i < count; i++)
     {
         const HwOneWireOp* op = &ops[i];
@@ -289,7 +289,7 @@ static OsStatus ow_transaction(void* context, uint32_t bus, const HwOneWireOp* o
         {
         case HW_ONEWIRE_RESET:
             if (!bus_reset())
-                return OS_STATUS_NACK;
+                return -WM_ENACK;
             break;
         case HW_ONEWIRE_WRITE:
         case HW_ONEWIRE_WRITE_BITS:
@@ -311,19 +311,19 @@ static OsStatus ow_transaction(void* context, uint32_t bus, const HwOneWireOp* o
                 background = g_async;
             break;
         default:
-            return OS_STATUS_INVALID_ARGUMENT;
+            return -WM_EINVAL;
         }
     }
     end_conversions(powered);
     if (background)
     {
         g_pending = 1U;
-        return OS_STATUS_PENDING;
+        return -WM_EINPROGRESS;
     }
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus ow_triplet(void* context, uint32_t bus, uint8_t direction, uint8_t* out_bits)
+static int ow_triplet(void* context, uint32_t bus, uint8_t direction, uint8_t* out_bits)
 {
     uint8_t id;
     uint8_t complement;
@@ -335,13 +335,13 @@ static OsStatus ow_triplet(void* context, uint32_t bus, uint8_t direction, uint8
     if (id && complement)
     {
         *out_bits = 3U;
-        return OS_STATUS_OK;
+        return 0;
     }
     if (id != complement)
         direction = id;
     slot(direction);
     *out_bits = (uint8_t)(id | (complement << 1) | (direction << 2));
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void ow_finish(void* context, uint32_t bus)
@@ -351,7 +351,7 @@ static void ow_finish(void* context, uint32_t bus)
     if (g_pending)
     {
         g_pending = 0U;
-        hw_bus_complete(HW_BUS_ONEWIRE, bus, OS_STATUS_OK);
+        hw_bus_complete(HW_BUS_ONEWIRE, bus, 0);
     }
 }
 
@@ -377,7 +377,7 @@ static void trace(void* context, const HwBusTrace* record)
 static OsTaskHandle start(Bin* b, const char* entry)
 {
     OsTaskHandle t = NULL;
-    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != 0)
         return NULL;
     return t;
 }
@@ -395,10 +395,10 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     int32_t result = -100000;
     for (i = 0; t && i < 100000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
     {
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(10U);
     }
-    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == OS_STATUS_OK)
+    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == 0)
         result = (int32_t)v.value.i32;
     printf("     %s returned %d\n", entry, (int)result);
     if (t)
@@ -431,7 +431,7 @@ int main(void)
     uint32_t i;
 
     l = fopen("onewire_api.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load onewire_api.wasm");
     if (!b.d)
         return 1;
@@ -442,12 +442,12 @@ int main(void)
     }
 
     ok(finish(start(&b, "app_main_try"), "app_main_try") == -13, "without a port onewire-open returns -WR_EUNSUPPORTED");
-    ok(hw_onewire_port_set(&empty) == OS_STATUS_INVALID_ARGUMENT, "a port needs transaction");
-    ok(hw_onewire_port_set(&port) == OS_STATUS_OK, "install the 1-Wire port");
+    ok(hw_onewire_port_set(&empty) == -WM_EINVAL, "a port needs transaction");
+    ok(hw_onewire_port_set(&port) == 0, "install the 1-Wire port");
     ok(finish(start(&b, "app_main_try"), "app_main_try") == -13, "without buses onewire-open returns -WR_EUNSUPPORTED");
-    ok(hw_onewire_add_bus("ow0", 1U) == OS_STATUS_OK, "register bus ow0");
-    ok(hw_onewire_add_bus("ow0", 2U) == OS_STATUS_BUSY && hw_onewire_add_bus("other", 1U) == OS_STATUS_BUSY &&
-           hw_onewire_add_bus("", 3U) == OS_STATUS_INVALID_ARGUMENT,
+    ok(hw_onewire_add_bus("ow0", 1U) == 0, "register bus ow0");
+    ok(hw_onewire_add_bus("ow0", 2U) == -WM_EINUSE && hw_onewire_add_bus("other", 1U) == -WM_EINUSE &&
+           hw_onewire_add_bus("", 3U) == -WM_EINVAL,
        "names and numbers are registered once");
     hw_bus_trace_set(trace, NULL);
 
@@ -464,7 +464,7 @@ int main(void)
     ok(finish(start(&b, "app_main_temps"), "app_main_temps") == 21500 - 10125 + 30062,
        "three sensors convert and read: 21.5, -10.125 (parasite, through the pull-up) and 30.062 C");
     ok(g_power_ms == 3U * 750U, "each conversion held the line high for 750 ms");
-    ok(g_last_trace.kind == HW_BUS_ONEWIRE && g_last_trace.device == 0U && g_last_trace.status == OS_STATUS_OK &&
+    ok(g_last_trace.kind == HW_BUS_ONEWIRE && g_last_trace.device == 0U && g_last_trace.status == 0 &&
            g_trace_ops[0].kind == HW_ONEWIRE_RESET && g_trace_select[0] == 0x55U &&
            memcmp(g_trace_select + 1, g_devices[2].rom, 8U) == 0,
        "traced transactions start with the kernel's reset and match ROM with the code");
@@ -478,13 +478,13 @@ int main(void)
     g_power_supported = 1U;
 
     /* A port without triplet: the kernel searches with single time slots. */
-    ok(hw_onewire_port_set(&bits_only) == OS_STATUS_OK, "install a port without triplet");
+    ok(hw_onewire_port_set(&bits_only) == 0, "install a port without triplet");
     g_triplets = 0U;
     slots = g_slots;
     ok(finish(start(&b, "app_main_scan"), "app_main_scan") == 0x041003, "the search finds the same four codes");
     ok(g_triplets == 0U && g_slots - slots > 4U * 64U * 3U, "through two read slots and a write slot per bit");
     ok(finish(start(&b, "app_main_alarm"), "app_main_alarm") == 0x0102, "and the alarm search the same sensor");
-    ok(hw_onewire_port_set(&port) == OS_STATUS_OK, "back to the port with triplet");
+    ok(hw_onewire_port_set(&port) == 0, "back to the port with triplet");
 
     /* The whole bus: the program's own resets and ROM commands, the pull-up left on. */
     put_devices();
@@ -510,13 +510,13 @@ int main(void)
     ok(os_task_get_state(other) == OS_TASK_DEAD && g_pending, "another program runs meanwhile");
     ok(finish(other, "app_main_try") == -22, "(it found the device's bus in use for the whole bus)");
     g_pending = 0U;
-    hw_bus_complete(HW_BUS_ONEWIRE, 1U, OS_STATUS_OK);
+    hw_bus_complete(HW_BUS_ONEWIRE, 1U, 0);
     ok(finish(t, "app_main_convert_one") == 21500, "the end delivered, the program reads the temperature");
 
     t = start(&b, "app_main_convert_one");
     run_until_waiting(t);
     g_finishes = 0U;
-    ok(os_task_delete(t) == OS_STATUS_OK && g_finishes == 1U && !g_pending,
+    ok(os_task_delete(t) == 0 && g_finishes == 1U && !g_pending,
        "deleting a program in a background conversion makes the port finish first");
     g_async = 0U;
 

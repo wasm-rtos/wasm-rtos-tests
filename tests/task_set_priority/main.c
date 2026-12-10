@@ -61,7 +61,7 @@ static int32_t run_to_result(OsTaskHandle t)
     uint32_t i;
     for (i = 0; t && i < 50U && os_task_get_state(t) != OS_TASK_DEAD; i++)
         os_schedule();
-    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != OS_STATUS_OK)
+    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != 0)
         return -1;
     return (int32_t)v.value.i32;
 }
@@ -69,7 +69,7 @@ static int32_t run_to_result(OsTaskHandle t)
 static OsTaskHandle create_with_priority(Bin* b, const char* entry, const char* name, uint32_t priority)
 {
     OsTaskHandle t = NULL;
-    if (os_task_create(&t, b->d, b->n, entry, name, 65536U, priority) != OS_STATUS_OK)
+    if (os_task_create(&t, b->d, b->n, entry, name, 65536U, priority) != 0)
         return NULL;
     return t;
 }
@@ -86,7 +86,7 @@ int main(void)
     uint32_t high_runs = 0U;
 
     l = fopen("task_set_priority.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load task_set_priority.wasm");
     if (!b.d)
         return 1;
@@ -98,33 +98,33 @@ int main(void)
     schedule(4U);
     ok(os_task_get_run_count(low) == 0U && os_task_get_run_count(high) == 4U, "only the high priority task runs");
 
-    ok(os_task_set_priority(low, OS_TASK_PRIORITY_REALTIME) == OS_STATUS_OK, "raise the other task above it");
+    ok(os_task_set_priority(low, OS_TASK_PRIORITY_REALTIME) == 0, "raise the other task above it");
     ok(os_task_get_priority(low) == OS_TASK_PRIORITY_REALTIME && os_task_get_base_priority(low) == OS_TASK_PRIORITY_REALTIME,
        "new priority is reported");
     high_runs = os_task_get_run_count(high);
     schedule(4U);
     ok(os_task_get_run_count(low) == 4U && os_task_get_run_count(high) == high_runs, "now only the raised task runs");
 
-    ok(os_task_set_priority(high, OS_TASK_PRIORITY_REALTIME) == OS_STATUS_OK, "give both the same priority");
+    ok(os_task_set_priority(high, OS_TASK_PRIORITY_REALTIME) == 0, "give both the same priority");
     low_runs = os_task_get_run_count(low);
     high_runs = os_task_get_run_count(high);
     schedule(6U);
     ok(os_task_get_run_count(low) - low_runs == 3U && os_task_get_run_count(high) - high_runs == 3U,
        "equal priorities take turns");
 
-    ok(os_task_set_priority(low, OS_TASK_PRIORITY_IDLE) == OS_STATUS_OK && os_task_get_priority(low) == OS_TASK_PRIORITY_IDLE,
+    ok(os_task_set_priority(low, OS_TASK_PRIORITY_IDLE) == 0 && os_task_get_priority(low) == OS_TASK_PRIORITY_IDLE,
        "lower a task to idle");
     low_runs = os_task_get_run_count(low);
     schedule(3U);
     ok(os_task_get_run_count(low) == low_runs, "the idle task waits while another task is ready");
 
     done = create_with_priority(&b, "app_main_done", "done", OS_TASK_PRIORITY_NORMAL);
-    ok(done && os_task_set_priority(done, OS_TASK_PRIORITY_HIGH) == OS_STATUS_OK, "change the priority of a task that has not run");
+    ok(done && os_task_set_priority(done, OS_TASK_PRIORITY_HIGH) == 0, "change the priority of a task that has not run");
     os_task_suspend(high);
     run_to_result(done);
     ok(os_task_get_state(done) == OS_TASK_DEAD, "it runs and finishes");
-    ok(os_task_set_priority(done, OS_TASK_PRIORITY_LOW) == OS_STATUS_TASK_DEAD, "dead task reports TASK_DEAD");
-    ok(os_task_set_priority(NULL, 1U) == OS_STATUS_INVALID_ARGUMENT, "NULL task is rejected");
+    ok(os_task_set_priority(done, OS_TASK_PRIORITY_LOW) == -WM_EDEAD, "dead task reports TASK_DEAD");
+    ok(os_task_set_priority(NULL, 1U) == -WM_EINVAL, "NULL task is rejected");
 
     os_task_delete(low);
     os_task_delete(high);

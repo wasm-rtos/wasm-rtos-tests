@@ -64,18 +64,18 @@ int main(void)
     Bin b = {0};
     OsTaskHandle t = NULL;
     l = fopen("entry_detect_command.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load entry_detect_command.wasm");
     if (b.d)
     {
-        ok(os_task_create(&t, b.d, b.n, NULL, "entry_detect_command", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+        ok(os_task_create(&t, b.d, b.n, NULL, "entry_detect_command", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
            "create WASI command without naming the entry point");
         run_until_dead(t);
         if (t)
         {
             ok(os_task_get_state(t) == OS_TASK_DEAD, "task reaches DEAD");
             ok(os_task_get_exit_code(t) == 3U, "main return value becomes exit code 3");
-            ok(os_task_delete(t) == OS_STATUS_OK, "delete task");
+            ok(os_task_delete(t) == 0, "delete task");
         }
         free(b.d);
     }

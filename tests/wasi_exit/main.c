@@ -57,20 +57,20 @@ int main(void)
     OsTaskHandle t = NULL;
     uint32_t i;
     l = fopen("wasi_exit.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load wasi_exit.wasm");
     if (b.d)
     {
-        ok(os_task_create(&t, b.d, b.n, "_start", "wasi_exit", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+        ok(os_task_create(&t, b.d, b.n, "_start", "wasi_exit", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
            "create WASI task");
         for (i = 0; t && i < 20U && os_task_get_state(t) != OS_TASK_DEAD; i++)
-            ok(os_schedule() == OS_STATUS_OK, "schedule WASI task");
+            ok(os_schedule() == 0, "schedule WASI task");
         if (t)
         {
             ok(os_task_get_state(t) == OS_TASK_DEAD, "task reaches DEAD");
             ok(os_task_get_exit_reason(t) == OS_TASK_EXIT_EXPLICIT, "WASI task exited explicitly");
             ok(os_task_get_exit_code(t) == 7U, "WASI exit code is 7");
-            ok(os_task_delete(t) == OS_STATUS_OK, "delete task");
+            ok(os_task_delete(t) == 0, "delete task");
         }
         free(b.d);
     }

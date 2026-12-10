@@ -27,9 +27,9 @@ typedef struct FakeClock
 static FILE* g_log = NULL;
 static int g_failures = 0;
 static OsQueueHandle g_queue = NULL;
-static OsStatus g_native_wait_status = OS_STATUS_OK;
+static int g_native_wait_status = 0;
 static OsTaskState g_native_wait_task_state = OS_TASK_DEAD;
-static OsStatus g_delay_status = OS_STATUS_OK;
+static int g_delay_status = 0;
 static HostTestMode g_test_mode = HOST_TEST_VALUE;
 static FakeClock g_clock = {0};
 
@@ -99,7 +99,7 @@ static int schedule_until_dead(OsTaskHandle task)
 
     for (iteration = 0U; iteration < 10U; ++iteration)
     {
-        if (os_schedule() != OS_STATUS_OK)
+        if (os_schedule() != 0)
         {
             return 0;
         }
@@ -135,7 +135,7 @@ static OS_HOST_FUNCTION(host_test_value)
         );
         g_native_wait_task_state = os_task_get_state(os_task_get_current());
         OS_HOST_RETURN(
-            g_native_wait_status == OS_STATUS_UNSUPPORTED &&
+            g_native_wait_status == -WM_EUNSUPPORTED &&
             g_native_wait_task_state == OS_TASK_RUNNING
                 ? input + 42U
                 : 0U
@@ -147,7 +147,7 @@ static OS_HOST_FUNCTION(host_test_value)
         g_clock.now_ms = 1100U;
         g_delay_status = os_task_delay_ms(5U);
         OS_HOST_RETURN(
-            g_delay_status == OS_STATUS_OK
+            g_delay_status == 0
                 ? input + 42U
                 : 0U
         );
@@ -178,7 +178,7 @@ int main(void)
     WasmBinary wasm;
     OsClockPort clock_port;
     OsTaskHandle task = NULL;
-    OsStatus status;
+    int status;
 
     g_log = fopen("custom_import.log", "w");
     if (g_log == NULL)
@@ -186,28 +186,28 @@ int main(void)
         return 1;
     }
 
-    expect(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    expect(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
 
-    expect(wm_part_attach(&g_env_imports.part) == NULL && wm_part_attach(&g_env_imports.part) == NULL &&
-               wm_part_attach(&g_later_imports.part) == NULL,
+    expect(wm_part_attach(&g_env_imports.part) == 0 && wm_part_attach(&g_env_imports.part) == 0 &&
+               wm_part_attach(&g_later_imports.part) == 0,
            "add env.host_test_value twice, and a later table with the same name");
 
     if (load_wasm(&wasm))
     {
         status = os_task_create(&task, wasm.bytes, wasm.size, "app_main", "custom_import", 64U * 1024U,
                                 OS_TASK_PRIORITY_NORMAL);
-        expect(status == OS_STATUS_OK && task != NULL, "create task with custom import");
+        expect(status == 0 && task != NULL, "create task with custom import");
 
         if (task != NULL)
         {
             expect(schedule_until_dead(task), "task reaches DEAD");
             expect(os_task_get_exit_reason(task) == OS_TASK_EXIT_RETURNED, "task returned normally");
             expect(os_task_get_exit_code(task) == 0U, "guest observed 37 + 42 = 79");
-            expect(os_task_delete(task) == OS_STATUS_OK, "delete task");
+            expect(os_task_delete(task) == 0, "delete task");
             task = NULL;
         }
 
-        expect(os_queue_create(&g_queue, sizeof(uint32_t), 1U) == OS_STATUS_OK,
+        expect(os_queue_create(&g_queue, sizeof(uint32_t), 1U) == 0,
                "create empty queue for native wait safety");
         g_test_mode = HOST_TEST_NATIVE_WAIT;
         status = os_task_create(
@@ -219,20 +219,20 @@ int main(void)
             64U * 1024U,
             OS_TASK_PRIORITY_NORMAL
         );
-        expect(status == OS_STATUS_OK && task != NULL,
+        expect(status == 0 && task != NULL,
                "create task for native wait safety");
 
         if (task != NULL)
         {
             expect(schedule_until_dead(task),
                    "native-buffer receive does not suspend custom import");
-            expect(g_native_wait_status == OS_STATUS_UNSUPPORTED,
+            expect(g_native_wait_status == -WM_EUNSUPPORTED,
                    "blocking receive rejects transient native buffer");
             expect(g_native_wait_task_state == OS_TASK_RUNNING,
                    "rejected native wait leaves task running");
             expect(os_task_get_exit_code(task) == 0U,
                    "guest observes safe native-buffer rejection");
-            expect(os_task_delete(task) == OS_STATUS_OK,
+            expect(os_task_delete(task) == 0,
                    "delete native wait safety task");
             task = NULL;
         }
@@ -246,7 +246,7 @@ int main(void)
         clock_port.arm_wakeup = NULL;
         clock_port.cancel_wakeup = NULL;
         clock_port.context = &g_clock;
-        expect(os_clock_port_set(&clock_port) == OS_STATUS_OK,
+        expect(os_clock_port_set(&clock_port) == 0,
                "register clock for delayed custom import");
         status = os_task_create(
             &task,
@@ -257,29 +257,29 @@ int main(void)
             64U * 1024U,
             OS_TASK_PRIORITY_NORMAL
         );
-        expect(status == OS_STATUS_OK && task != NULL,
+        expect(status == 0 && task != NULL,
                "create task for delayed custom import");
 
         if (task != NULL)
         {
-            expect(os_schedule() == OS_STATUS_OK &&
-                       g_delay_status == OS_STATUS_OK &&
+            expect(os_schedule() == 0 &&
+                       g_delay_status == 0 &&
                        os_task_get_state(task) == OS_TASK_WAITING,
                    "custom import delays after clock advances");
             expect(os_get_tick_ms() == 100U &&
                        os_get_next_wakeup_ms() == 5U,
                    "delay synchronizes clock before deadline");
-            expect(os_clock_poll() == OS_STATUS_OK &&
+            expect(os_clock_poll() == 0 &&
                        os_task_get_state(task) == OS_TASK_WAITING,
                    "immediate clock poll does not expire synchronized delay");
             g_clock.now_ms = 1105U;
-            expect(os_clock_poll() == OS_STATUS_OK &&
+            expect(os_clock_poll() == 0 &&
                        os_task_get_state(task) == OS_TASK_READY,
                    "synchronized delay wakes at exact deadline");
             expect(schedule_until_dead(task) &&
                        os_task_get_exit_code(task) == 0U,
                    "task resumes after synchronized custom-import delay");
-            expect(os_task_delete(task) == OS_STATUS_OK,
+            expect(os_task_delete(task) == 0,
                    "delete delayed custom-import task");
             task = NULL;
         }

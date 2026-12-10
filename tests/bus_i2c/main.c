@@ -62,14 +62,14 @@ static uint32_t g_display_length;
 static uint32_t g_frequency;
 static char g_shape[64];
 
-static OsStatus fake_transaction(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
+static int fake_transaction(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
                                  const HwI2cOp* ops, uint32_t count)
 {
     uint32_t index;
     size_t used = 0;
     (void)context;
     if (bus != 1U)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     g_frequency = frequency_hz;
     /* What went over the wire: W3 R2 ... */
     g_shape[0] = '\0';
@@ -77,11 +77,11 @@ static OsStatus fake_transaction(void* context, uint32_t bus, uint32_t address, 
         used += (size_t)snprintf(g_shape + used, sizeof(g_shape) - used, "%s%c%u", index ? " " : "",
                                  ops[index].kind == HW_I2C_WRITE ? 'W' : 'R', (unsigned)ops[index].length);
     if (address != 0x48U && address != 0x3CU && address != 0x51U && address != 0x52U)
-        return OS_STATUS_NACK;
+        return -WM_ENACK;
     if (address == 0x51U && count > 0U)
-        return OS_STATUS_BUS_ERROR;
+        return -WM_EBUS;
     if (address == 0x52U && count > 0U)
-        return OS_STATUS_TIMEOUT;
+        return -WM_ETIMEOUT;
     for (index = 0; index < count; index++)
     {
         const HwI2cOp* op = &ops[index];
@@ -95,10 +95,10 @@ static OsStatus fake_transaction(void* context, uint32_t bus, uint32_t address, 
             else if (op->kind == HW_I2C_WRITE && g_display_length < sizeof(g_display_bytes))
                 g_display_bytes[g_display_length++] = op->data[byte];
             else
-                return OS_STATUS_NACK;
+                return -WM_ENACK;
         }
     }
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static uint32_t g_traces;
@@ -114,7 +114,7 @@ static void trace(void* context, const HwBusTrace* record)
 static OsTaskHandle start(Bin* b, const char* entry)
 {
     OsTaskHandle t = NULL;
-    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != 0)
         return NULL;
     return t;
 }
@@ -126,10 +126,10 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     int32_t result = -100000;
     for (i = 0; t && i < 100000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
     {
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(10U);
     }
-    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == OS_STATUS_OK)
+    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == 0)
         result = (int32_t)v.value.i32;
     printf("     %s returned %d\n", entry, (int)result);
     if (t)
@@ -150,18 +150,18 @@ int main(void)
     uint32_t i;
 
     l = fopen("bus_i2c.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load bus_i2c.wasm");
     if (!b.d)
         return 1;
 
     ok(finish(start(&b, "app_main_try"), "app_main_try") == -13, "without a port i2c-open returns -WR_EUNSUPPORTED");
-    ok(hw_i2c_port_set(&empty) == OS_STATUS_INVALID_ARGUMENT, "a port needs transaction");
-    ok(hw_i2c_port_set(&port) == OS_STATUS_OK, "install the I2C port");
+    ok(hw_i2c_port_set(&empty) == -WM_EINVAL, "a port needs transaction");
+    ok(hw_i2c_port_set(&port) == 0, "install the I2C port");
     ok(finish(start(&b, "app_main_try"), "app_main_try") == -13, "without buses i2c-open returns -WR_EUNSUPPORTED");
-    ok(hw_i2c_add_bus("i2c0", 1U, 400000U) == OS_STATUS_OK, "register bus i2c0 at 400 kHz");
-    ok(hw_i2c_add_bus("i2c0", 2U, 100000U) == OS_STATUS_BUSY && hw_i2c_add_bus("other", 1U, 100000U) == OS_STATUS_BUSY &&
-           hw_i2c_add_bus("slow", 3U, 0U) == OS_STATUS_INVALID_ARGUMENT,
+    ok(hw_i2c_add_bus("i2c0", 1U, 400000U) == 0, "register bus i2c0 at 400 kHz");
+    ok(hw_i2c_add_bus("i2c0", 2U, 100000U) == -WM_EINUSE && hw_i2c_add_bus("other", 1U, 100000U) == -WM_EINUSE &&
+           hw_i2c_add_bus("slow", 3U, 0U) == -WM_EINVAL,
        "names and numbers are registered once; a bus has a speed");
     hw_bus_trace_set(trace, NULL);
 
@@ -180,7 +180,7 @@ int main(void)
     ok(finish(sensor, "app_main_sensor") == 0x1980, "the sensor read 25.5 C");
     ok(hw_i2c_get_owner(1U, 0x48U) == 0U && hw_i2c_get_owner(1U, 0x3CU) == 0U, "addresses are free when programs end");
     ok(g_traces == 3U && g_last_trace.kind == HW_BUS_I2C && g_last_trace.device == 0x3CU &&
-           g_last_trace.frequency_hz == 400000U && g_last_trace.status == OS_STATUS_OK && g_last_trace.count == 2U,
+           g_last_trace.frequency_hz == 400000U && g_last_trace.status == 0 && g_last_trace.count == 2U,
        "the trace hook saw every transaction");
 
     g_traces = 0U;
@@ -189,7 +189,7 @@ int main(void)
 
     ok(finish(start(&b, "app_main_errors"), "app_main_errors") == 0,
        "unknown bus, bad address and flags, NACK, bus error, timeout, bad pointer, too many ops, not waitable");
-    ok(g_last_trace.status == OS_STATUS_TIMEOUT && g_last_trace.device == 0x52U, "failed transactions are traced too");
+    ok(g_last_trace.status == -WM_ETIMEOUT && g_last_trace.device == 0x52U, "failed transactions are traced too");
 
     hw_bus_trace_set(NULL, NULL);
     free(b.d);

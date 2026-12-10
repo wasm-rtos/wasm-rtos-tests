@@ -62,22 +62,22 @@ static int load(Bin* b)
 #define SLOTS 256U
 static uint8_t g_slots[SLOTS][4096];
 
-static OsStatus store_write(void* context, uint32_t slot, const void* frame)
+static int store_write(void* context, uint32_t slot, const void* frame)
 {
     (void)context;
     if (slot >= SLOTS)
-        return OS_STATUS_ERROR;
+        return -WM_EIO;
     memcpy(g_slots[slot], frame, 4096U);
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus store_read(void* context, uint32_t slot, void* frame)
+static int store_read(void* context, uint32_t slot, void* frame)
 {
     (void)context;
     if (slot >= SLOTS)
-        return OS_STATUS_ERROR;
+        return -WM_EIO;
     memcpy(frame, g_slots[slot], 4096U);
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static OsPageStats page_stats(void)
@@ -99,7 +99,7 @@ static OsTaskMemoryUsage usage_of(OsTaskHandle t)
 static OsTaskHandle create(Bin* b, const char* entry)
 {
     OsTaskHandle t = NULL;
-    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != 0)
         return NULL;
     return t;
 }
@@ -107,7 +107,7 @@ static OsTaskHandle create(Bin* b, const char* entry)
 static int32_t result_of(OsTaskHandle t)
 {
     OsValue v;
-    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != OS_STATUS_OK)
+    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != 0)
         return -100000;
     return (int32_t)v.value.i32;
 }
@@ -146,11 +146,11 @@ int main(void)
     int32_t expected = 0;
 
     l = fopen("page_block.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load page_block.wasm");
     if (!b.d)
         return 1;
-    ok(os_page_store_set(&store) == OS_STATUS_OK, "install a page store with 40 frames of RAM");
+    ok(os_page_store_set(&store) == 0, "install a page store with 40 frames of RAM");
 
     /* Alone, the worker's memory is one block, all of it in RAM. */
     worker = create(&b, "app_main_worker");

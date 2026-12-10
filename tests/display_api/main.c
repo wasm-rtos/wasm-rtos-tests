@@ -58,7 +58,7 @@ static uint32_t g_fills;
 static uint32_t g_flushes;
 static uint8_t g_brightness;
 
-static OsStatus fake_write(void* context, uint32_t display, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+static int fake_write(void* context, uint32_t display, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
                            uint32_t format, const void* pixels, uint32_t size)
 {
     const uint8_t* bytes = (const uint8_t*)pixels;
@@ -88,43 +88,43 @@ static OsStatus fake_write(void* context, uint32_t display, uint32_t x, uint32_t
             }
             else
             {
-                return OS_STATUS_INVALID_ARGUMENT;
+                return -WM_EINVAL;
             }
         }
     }
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /* Only the LCD has a fill of its own; for the OLED the kernel writes rows. */
-static OsStatus fake_fill(void* context, uint32_t display, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+static int fake_fill(void* context, uint32_t display, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
                           uint32_t format, uint32_t color)
 {
     uint32_t row;
     uint32_t column;
     (void)context;
     if (display != 0U || format != HW_DISPLAY_RGB565)
-        return OS_STATUS_UNSUPPORTED;
+        return -WM_EUNSUPPORTED;
     g_fills++;
     for (row = 0; row < height; row++)
         for (column = 0; column < width; column++)
             g_lcd[(y + row) * 240U + x + column] = (uint16_t)color;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus fake_flush(void* context, uint32_t display)
+static int fake_flush(void* context, uint32_t display)
 {
     (void)context;
     (void)display;
     g_flushes++;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus fake_brightness(void* context, uint32_t display, uint8_t level)
+static int fake_brightness(void* context, uint32_t display, uint8_t level)
 {
     (void)context;
     (void)display;
     g_brightness = level;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static int32_t run_entry(Bin* b, const char* entry)
@@ -133,14 +133,14 @@ static int32_t run_entry(Bin* b, const char* entry)
     OsValue v;
     uint32_t i;
     int32_t result = -100000;
-    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != 0)
         return result;
     for (i = 0; i < 1000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
     {
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(10U);
     }
-    if (os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == OS_STATUS_OK)
+    if (os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == 0)
         result = (int32_t)v.value.i32;
     if (result != 0)
         printf("     %s returned %d\n", entry, (int)result);
@@ -172,22 +172,22 @@ int main(void)
     HwDisplayInfo bad = round_lcd;
 
     l = fopen("display_api.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load display_api.wasm");
     if (!b.d)
         return 1;
 
     ok(run_entry(&b, "app_main_try") == -13, "without a port display-open returns -WR_EUNSUPPORTED");
 
-    ok(hw_display_port_set(&no_write) == OS_STATUS_INVALID_ARGUMENT, "a port needs write");
-    ok(hw_display_port_set(&port) == OS_STATUS_OK, "install the display port");
-    ok(hw_display_add("main", 0U, &round_lcd) == OS_STATUS_OK, "register the round LCD");
-    ok(hw_display_add("oled", 1U, &oled) == OS_STATUS_OK, "register the monochrome OLED");
-    ok(hw_display_add("main", 2U, &oled) == OS_STATUS_BUSY && hw_display_add("other", 0U, &oled) == OS_STATUS_BUSY,
+    ok(hw_display_port_set(&no_write) == -WM_EINVAL, "a port needs write");
+    ok(hw_display_port_set(&port) == 0, "install the display port");
+    ok(hw_display_add("main", 0U, &round_lcd) == 0, "register the round LCD");
+    ok(hw_display_add("oled", 1U, &oled) == 0, "register the monochrome OLED");
+    ok(hw_display_add("main", 2U, &oled) == -WM_EINUSE && hw_display_add("other", 0U, &oled) == -WM_EINUSE,
        "names and numbers are registered once");
-    ok(hw_display_add("third", 2U, &oled) == OS_STATUS_LIMIT_REACHED, "HW_DISPLAY_MAX displays");
+    ok(hw_display_add("third", 2U, &oled) == -WM_ELIMIT, "HW_DISPLAY_MAX displays");
     bad.formats = HW_DISPLAY_FORMAT_BIT(HW_DISPLAY_XRGB8888);
-    ok(hw_display_add("bad", 3U, &bad) == OS_STATUS_INVALID_ARGUMENT, "the native format must be accepted");
+    ok(hw_display_add("bad", 3U, &bad) == -WM_EINVAL, "the native format must be accepted");
 
     ok(run_entry(&b, "app_main_info") == 0, "size, shape, formats, dpi, brightness; one owner; not waitable");
     ok(hw_display_get_owner(0U) == 0U, "the display is free again when the program ends");

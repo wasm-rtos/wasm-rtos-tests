@@ -102,7 +102,7 @@ static int32_t run(Bin* b, const char* entry)
     OsTaskHandle t = NULL;
     uint32_t i;
     int32_t code = -1000;
-    if (os_task_create(&t, b->d, b->n, entry, entry, 65536U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK || !t)
+    if (os_task_create(&t, b->d, b->n, entry, entry, 65536U, OS_TASK_PRIORITY_NORMAL) != 0 || !t)
         return -2000;
     for (i = 0U; i < 50U && os_task_get_state(t) != OS_TASK_DEAD; ++i)
         os_schedule();
@@ -118,14 +118,14 @@ int main(void)
 {
     Bin b = {0};
     l = fopen("driver_api.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load driver_api.wasm");
     if (b.d)
     {
         ok(run(&b, "app_main_absent") == 1,
            "a program that imports interfaces no driver offers loads; their calls are unsupported");
-        ok(wm_part_attach(&echo_driver.part) == NULL, "add the host's own driver");
-        ok(wm_part_attach(&echo_driver.part) == NULL, "adding it again does nothing");
+        ok(wm_part_attach(&echo_driver.part) == 0, "add the host's own driver");
+        ok(wm_part_attach(&echo_driver.part) == 0, "adding it again does nothing");
         ok(run(&b, "app_main_custom") == 42, "a program calls the driver and uses its handle");
         ok(g_closed == 7U, "closing the handle reached the driver");
         free(b.d);

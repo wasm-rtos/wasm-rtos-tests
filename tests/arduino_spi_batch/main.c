@@ -30,28 +30,28 @@ static uint32_t g_transactions, g_bytes[8], g_dc[8], g_first[8];
 static char g_output[256];
 static size_t g_output_length;
 
-static OsStatus gpio_configure(void* context, uint32_t pin, uint32_t flags)
+static int gpio_configure(void* context, uint32_t pin, uint32_t flags)
 {
     (void)context;
     g_level[pin] = (flags & HW_GPIO_INIT_HIGH) ? 1U : 0U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_write(void* context, uint32_t pin, uint8_t level)
+static int gpio_write(void* context, uint32_t pin, uint8_t level)
 {
     (void)context;
     g_level[pin] = level;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_read(void* context, uint32_t pin, uint8_t* out_level)
+static int gpio_read(void* context, uint32_t pin, uint8_t* out_level)
 {
     (void)context;
     *out_level = g_level[pin];
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
+static int spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
                                 const HwSpiOp* ops, uint32_t count)
 {
     (void)context, (void)bus, (void)mode, (void)frequency_hz;
@@ -68,7 +68,7 @@ static OsStatus spi_transaction(void* context, uint32_t bus, uint32_t mode, uint
                 ops[i].read[k] = (uint8_t)~(ops[i].write ? ops[i].write[k] : 0U);
     }
     ++g_transactions;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void capture(void* context, uint32_t task_id, uint32_t fd, const void* data, uint32_t size)
@@ -116,16 +116,16 @@ int main(void)
     g_log = fopen("arduino_spi_batch.log", "w");
     if (!g_log)
         return 1;
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK && hw_gpio_port_set(&gpio) == OS_STATUS_OK &&
-           hw_gpio_add_pin("gpio4", 4U, HW_GPIO_CAN_ALL, 0U) == OS_STATUS_OK &&
-           hw_gpio_add_pin("gpio5", 5U, HW_GPIO_CAN_ALL, 0U) == OS_STATUS_OK && hw_spi_port_set(&spi) == OS_STATUS_OK &&
-           hw_spi_add_bus("spi0", 0U, 20000000U) == OS_STATUS_OK && os_output_port_set(&output) == OS_STATUS_OK,
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0 && hw_gpio_port_set(&gpio) == 0 &&
+           hw_gpio_add_pin("gpio4", 4U, HW_GPIO_CAN_ALL, 0U) == 0 &&
+           hw_gpio_add_pin("gpio5", 5U, HW_GPIO_CAN_ALL, 0U) == 0 && hw_spi_port_set(&spi) == 0 &&
+           hw_spi_add_bus("spi0", 0U, 20000000U) == 0 && os_output_port_set(&output) == 0,
        "a board with DC on gpio4, CS on gpio5 and spi0");
     ok((bytes = load("arduino_spi_batch.wasm", &size)) != NULL &&
-           os_task_create(&task, bytes, size, "_start", "sketch", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+           os_task_create(&task, bytes, size, "_start", "sketch", 65536U, OS_TASK_PRIORITY_NORMAL) == 0,
        "start the sketch");
     for (int i = 0; task && i < 100000 && os_task_get_state(task) != OS_TASK_DEAD; ++i)
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(10U);
     ok(task && os_task_get_state(task) == OS_TASK_DEAD && os_task_get_exit_code(task) == 0U, "the sketch ends with 0");
     printf("     %u transactions: %u bytes (DC %u, first 0x%02X), %u (DC %u), %u (DC %u), %u (DC %u)\n", g_transactions,

@@ -64,7 +64,7 @@ static uint32_t g_i2c_shapes;
 static uint32_t g_spi_mode = 99;
 static uint32_t g_spi_frequency;
 
-static OsStatus gpio_configure(void* context, uint32_t pin, uint32_t flags)
+static int gpio_configure(void* context, uint32_t pin, uint32_t flags)
 {
     (void)context;
     g_flags[pin] = flags;
@@ -74,33 +74,33 @@ static OsStatus gpio_configure(void* context, uint32_t pin, uint32_t flags)
         g_level[pin] = (flags & HW_GPIO_INIT_HIGH) ? 1U : 0U;
     else
         g_level[pin] = (flags & HW_GPIO_PULL_UP) ? 1U : 0U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_write(void* context, uint32_t pin, uint8_t level)
+static int gpio_write(void* context, uint32_t pin, uint8_t level)
 {
     (void)context;
     g_level[pin] = level;
     if (pin == 2U && g_led_changes + 1 < sizeof(g_led_history))
         g_led_history[g_led_changes++] = (char)('0' + level);
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus gpio_read(void* context, uint32_t pin, uint8_t* out_level)
+static int gpio_read(void* context, uint32_t pin, uint8_t* out_level)
 {
     (void)context;
     *out_level = g_level[pin];
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus i2c_transaction(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
+static int i2c_transaction(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
                                 const HwI2cOp* ops, uint32_t count)
 {
     (void)context;
     (void)bus;
     (void)frequency_hz;
     if (address != 0x48U)
-        return OS_STATUS_NACK;
+        return -WM_ENACK;
     /* Exactly one write of the pointer, then one read of two bytes. */
     if (count == 2U && ops[0].kind == HW_I2C_WRITE && ops[0].length == 1U && ops[0].data[0] == 0U &&
         ops[1].kind == HW_I2C_READ && ops[1].length == 2U)
@@ -108,12 +108,12 @@ static OsStatus i2c_transaction(void* context, uint32_t bus, uint32_t address, u
         g_i2c_shapes++;
         ops[1].data[0] = 0x19;
         ops[1].data[1] = 0x80;
-        return OS_STATUS_OK;
+        return 0;
     }
-    return OS_STATUS_BUS_ERROR;
+    return -WM_EBUS;
 }
 
-static OsStatus spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
+static int spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
                                 const HwSpiOp* ops, uint32_t count)
 {
     uint32_t index;
@@ -126,7 +126,7 @@ static OsStatus spi_transaction(void* context, uint32_t bus, uint32_t mode, uint
         for (byte = 0; byte < ops[index].length; byte++)
             if (ops[index].read)
                 ops[index].read[byte] = (uint8_t)~(ops[index].write ? ops[index].write[byte] : 0U);
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void capture(void* context, uint32_t task_id, uint32_t fd, const void* data, uint32_t size)
@@ -160,21 +160,21 @@ int main(void)
     uint32_t i;
 
     l = fopen("arduino_core.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load arduino_core.wasm");
     if (!b.d)
         return 1;
-    ok(hw_gpio_port_set(&gpio) == OS_STATUS_OK && hw_gpio_add_pin("gpio0", 0U, HW_GPIO_CAN_ALL, 0U) == OS_STATUS_OK &&
-           hw_gpio_add_pin("led", 2U, HW_GPIO_CAN_ALL, 0U) == OS_STATUS_OK && hw_i2c_port_set(&i2c) == OS_STATUS_OK &&
-           hw_i2c_add_bus("i2c0", 0U, 400000U) == OS_STATUS_OK && hw_spi_port_set(&spi) == OS_STATUS_OK &&
-           hw_spi_add_bus("spi0", 0U, 20000000U) == OS_STATUS_OK && os_output_port_set(&output) == OS_STATUS_OK,
+    ok(hw_gpio_port_set(&gpio) == 0 && hw_gpio_add_pin("gpio0", 0U, HW_GPIO_CAN_ALL, 0U) == 0 &&
+           hw_gpio_add_pin("led", 2U, HW_GPIO_CAN_ALL, 0U) == 0 && hw_i2c_port_set(&i2c) == 0 &&
+           hw_i2c_add_bus("i2c0", 0U, 400000U) == 0 && hw_spi_port_set(&spi) == 0 &&
+           hw_spi_add_bus("spi0", 0U, 20000000U) == 0 && os_output_port_set(&output) == 0,
        "a board with a button, an LED, i2c0 and spi0");
 
-    ok(os_task_create(&t, b.d, b.n, "_start", "sketch", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+    ok(os_task_create(&t, b.d, b.n, "_start", "sketch", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
        "start the sketch");
     for (i = 0; t && i < 100000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
     {
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
         {
             /* The first delay: press the button, as an interrupt handler would report it. */
             if (!pressed && os_task_get_state(t) == OS_TASK_WAITING)

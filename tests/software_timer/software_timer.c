@@ -9,19 +9,19 @@ TEST_IMPORT("notify_wait") uint32_t notify_wait(uint32_t clear_on_entry, uint32_
 TEST_IMPORT("notify_value") uint32_t notify_value(void);
 TEST_IMPORT("notify_take") uint32_t notify_take(uint32_t clear_count_on_exit, uint32_t timeout_ms);
 
-#define OS_STATUS_OK 0U
+#define 0 0U
 
 uint32_t app_main_wait_forever(uint32_t unused)
 {
     uint32_t status = notify_wait(0U, UINT32_MAX, WR_WAIT_FOREVER);
     (void)unused;
-    return status == OS_STATUS_OK ? notify_value() : 0x80000000U | status;
+    return status == 0 ? notify_value() : 0x80000000U | status;
 }
 
 uint32_t app_main_wait_timeout(uint32_t timeout_ms)
 {
     uint32_t status = notify_wait(0U, UINT32_MAX, timeout_ms);
-    return status == OS_STATUS_OK ? notify_value() : 0x80000000U | status;
+    return status == 0 ? notify_value() : 0x80000000U | status;
 }
 
 uint32_t app_main_take_twice(uint32_t unused)

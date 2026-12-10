@@ -65,17 +65,17 @@ static int load(Bin* b)
     return 1;
 }
 
-static OsStatus store_write(void* context, uint32_t slot, const void* frame)
+static int store_write(void* context, uint32_t slot, const void* frame)
 {
     (void)context;
     if (slot >= SLOTS)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     memcpy(g_slots[slot], frame, 4096U);
     g_writes++;
     if (slot == (g_last_slot + 1U) % SLOTS)
         g_in_order++;
     g_last_slot = slot;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /*
@@ -91,17 +91,17 @@ static struct
 } g_read;
 static uint32_t g_background_reads;
 
-static OsStatus store_read_start(void* context, uint32_t slot, void* frame)
+static int store_read_start(void* context, uint32_t slot, void* frame)
 {
     (void)context;
     if (g_read.on || slot >= SLOTS)
-        return OS_STATUS_BUSY;
+        return -WM_EBUSY;
     g_read.on = 1;
     g_read.slot = slot;
     g_read.frame = frame;
     g_read.steps_left = 3U;
     g_background_reads++;
-    return OS_STATUS_PENDING;
+    return -WM_EINPROGRESS;
 }
 
 static void store_end_read(void)
@@ -121,17 +121,17 @@ static struct
 static uint32_t g_pending_count;
 static uint32_t g_background_writes;
 
-static OsStatus store_write_start(void* context, uint32_t slot, const void* frame)
+static int store_write_start(void* context, uint32_t slot, const void* frame)
 {
     (void)context;
     if (g_pending_count == 8U || slot >= SLOTS)
-        return OS_STATUS_BUSY;
+        return -WM_EBUSY;
     g_pending[g_pending_count].slot = slot;
     g_pending[g_pending_count].frame = frame;
     g_pending[g_pending_count].steps_left = 2U + g_pending_count;
     g_pending_count++;
     g_background_writes++;
-    return OS_STATUS_PENDING;
+    return -WM_EINPROGRESS;
 }
 
 /* Write i reaches its slot. */
@@ -145,7 +145,7 @@ static uint32_t store_end_write(uint32_t i)
     return slot;
 }
 
-static OsStatus store_finish(void* context, uint32_t slot)
+static int store_finish(void* context, uint32_t slot)
 {
     uint32_t i;
     (void)context;
@@ -153,12 +153,12 @@ static OsStatus store_finish(void* context, uint32_t slot)
         if (g_pending[i].slot == slot)
         {
             store_end_write(i);
-            return OS_STATUS_OK;
+            return 0;
         }
     if (!g_read.on || g_read.slot != slot)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     store_end_read();
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /* One scheduler step of the store's own time: a read or writes in flight may end. */
@@ -168,7 +168,7 @@ static void store_tick(void)
     while (i < g_pending_count)
     {
         if (--g_pending[i].steps_left == 0U)
-            os_page_write_done(store_end_write(i), OS_STATUS_OK);
+            os_page_write_done(store_end_write(i), 0);
         else
             i++;
     }
@@ -176,23 +176,23 @@ static void store_tick(void)
     {
         uint32_t slot = g_read.slot;
         store_end_read();
-        os_page_read_done(slot, OS_STATUS_OK);
+        os_page_read_done(slot, 0);
     }
 }
 
 /* Reads that fail, as from a card that went away. */
 static int g_reads_fail;
 
-static OsStatus store_read(void* context, uint32_t slot, void* frame)
+static int store_read(void* context, uint32_t slot, void* frame)
 {
     if (g_reads_fail)
-        return OS_STATUS_ERROR;
+        return -WM_EIO;
     (void)context;
     if (slot >= SLOTS)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     memcpy(frame, g_slots[slot], 4096U);
     g_reads++;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /* What app_main_big returns for pages. */
@@ -206,7 +206,7 @@ static uint32_t expected_sum(uint32_t pages)
     return sum;
 }
 
-static OsStatus create(OsTaskHandle* t, Bin* b, const char* entry, uint32_t value, uint32_t args)
+static int create(OsTaskHandle* t, Bin* b, const char* entry, uint32_t value, uint32_t args)
 {
     OsValue arg;
     arg.type = OS_VALUE_TYPE_I32;
@@ -232,10 +232,11 @@ static void run(OsTaskHandle a, OsTaskHandle b)
 static uint32_t result_of(OsTaskHandle t)
 {
     OsValue v;
-    return os_task_get_return_value(t, &v) == OS_STATUS_OK ? (uint32_t)v.value.i32 : 0xDEADBEEFU;
+    return os_task_get_return_value(t, &v) == 0 ? (uint32_t)v.value.i32 : 0xDEADBEEFU;
 }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
+                                         &os_error_texts.part};
 
 int main(void)
 {
@@ -248,17 +249,17 @@ int main(void)
     OsQueueHandle queue = NULL;
     uint8_t item[16];
     l = fopen("page_store.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load page_store.wasm");
     if (!b.d)
         return 1;
-    ok(os_page_store_set(&store) == OS_STATUS_OK, "install a page store: 8 frames of RAM, 256 slots");
+    ok(os_page_store_set(&store) == 0, "install a page store: 8 frames of RAM, 256 slots");
     os_page_get_stats(&stats);
     ok(stats.limit_frames == SLOTS && stats.reserved_frames == 0U, "it can promise a slot for every frame");
 
     /* One program with 256 KiB more memory than RAM holds. */
-    ok(create(&t, &b, "app_main_big", 4U, 1U) == OS_STATUS_OK && t, "create a program that grows by 4 pages");
-    ok(os_page_store_set(NULL) == OS_STATUS_BUSY, "the store stays while tasks exist");
+    ok(create(&t, &b, "app_main_big", 4U, 1U) == 0 && t, "create a program that grows by 4 pages");
+    ok(os_page_store_set(NULL) == -WM_EBUSY, "the store stays while tasks exist");
     os_task_get_memory_usage(t, &usage);
     ok(usage.resident_memory_bytes < usage.linear_memory_bytes, "its memory comes into RAM only as it is touched");
     run(t, NULL);
@@ -275,7 +276,7 @@ int main(void)
 
     /* Two programs share the 8 frames, taking turns. */
     g_most_in_ram = 0U;
-    ok(create(&t, &b, "app_main_big", 3U, 1U) == OS_STATUS_OK && create(&u, &b, "app_main_big", 2U, 1U) == OS_STATUS_OK,
+    ok(create(&t, &b, "app_main_big", 3U, 1U) == 0 && create(&u, &b, "app_main_big", 2U, 1U) == 0,
        "create two programs");
     run(t, u);
     ok(result_of(t) == expected_sum(3U) && result_of(u) == expected_sum(2U), "both read back what they wrote");
@@ -284,20 +285,20 @@ int main(void)
     os_task_delete(u);
 
     /* A host call works on a frame that was in the store. */
-    ok(os_queue_create(&queue, 16U, 1U) == OS_STATUS_OK && queue, "create a queue");
+    ok(os_queue_create(&queue, 16U, 1U) == 0 && queue, "create a queue");
     os_queue_set_name(queue, "q");
-    ok(create(&t, &b, "app_main_send", 2U, 1U) == OS_STATUS_OK, "create a program that sends from far memory");
+    ok(create(&t, &b, "app_main_send", 2U, 1U) == 0, "create a program that sends from far memory");
     run(t, NULL);
-    ok(result_of(t) == 0U && os_queue_receive(queue, item) == OS_STATUS_OK && memcmp(item, "from a far frame", 16U) == 0,
+    ok(result_of(t) == 0U && os_queue_receive(queue, item) == 0 && memcmp(item, "from a far frame", 16U) == 0,
        "the item it sent arrives whole");
     os_task_delete(t);
 
     /* A store that cannot read: a host call that needs a stored frame ends the program with the reason. */
     g_reads_fail = 1;
-    ok(create(&t, &b, "app_main_send", 2U, 1U) == OS_STATUS_OK, "create the sending program once more");
+    ok(create(&t, &b, "app_main_send", 2U, 1U) == 0, "create the sending program once more");
     run(t, NULL);
     ok(os_task_get_error(t) != NULL && strstr(os_task_get_error(t), "page store") != NULL &&
-           os_queue_receive(queue, item) == OS_STATUS_QUEUE_EMPTY,
+           os_queue_receive(queue, item) == -WM_EEMPTY,
        "when its frame cannot come back, the call traps and sends nothing");
     if (os_task_get_error(t))
         printf("error: %s\n", os_task_get_error(t));
@@ -306,7 +307,7 @@ int main(void)
     os_queue_delete(queue);
 
     /* Memory is promised only as far as RAM and slots go. */
-    ok(os_task_create(&t, b.d, b.n, "app_main_grow_all", "grow", 16U * 1024U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK,
+    ok(os_task_create(&t, b.d, b.n, "app_main_grow_all", "grow", 16U * 1024U, OS_TASK_PRIORITY_NORMAL) == 0,
        "create a program that grows until it cannot");
     os_task_get_memory_usage(t, &usage);
     {
@@ -331,9 +332,9 @@ int main(void)
         uint32_t spin_runs_while_waiting = 0U;
         int predecoded = 0;
         uint32_t i;
-        ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK && os_page_store_set(&background) == OS_STATUS_OK,
+        ok(os_init(g_parts, WM_COUNT(g_parts)) == 0 && os_page_store_set(&background) == 0,
            "install a page store that reads in the background");
-        ok(create(&t, &b, "app_main_big", 4U, 1U) == OS_STATUS_OK && create(&u, &b, "app_main_spin", 20000000U, 1U) == OS_STATUS_OK,
+        ok(create(&t, &b, "app_main_big", 4U, 1U) == 0 && create(&u, &b, "app_main_spin", 20000000U, 1U) == 0,
            "create a program with stored frames and one that only counts");
         for (i = 0; i < 100000U && (os_task_get_state(t) != OS_TASK_DEAD || os_task_get_state(u) != OS_TASK_DEAD); i++)
         {
@@ -362,7 +363,7 @@ int main(void)
         os_task_delete(u);
 
         /* A program deleted while its frame is being read: the read ends first, nothing is left. */
-        ok(create(&t, &b, "app_main_big", 4U, 1U) == OS_STATUS_OK, "create the program again");
+        ok(create(&t, &b, "app_main_big", 4U, 1U) == 0, "create the program again");
         for (i = 0; i < 100000U && !g_read.on; i++)
         {
             store_tick();
@@ -385,9 +386,9 @@ int main(void)
         uint32_t most = 0U;
         uint32_t i;
         g_background_writes = 0U;
-        ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK && os_page_store_set(&both) == OS_STATUS_OK,
+        ok(os_init(g_parts, WM_COUNT(g_parts)) == 0 && os_page_store_set(&both) == 0,
            "install a page store that reads and writes in the background");
-        ok(create(&t, &b, "app_main_big", 4U, 1U) == OS_STATUS_OK && create(&u, &b, "app_main_spin", 20000000U, 1U) == OS_STATUS_OK,
+        ok(create(&t, &b, "app_main_big", 4U, 1U) == 0 && create(&u, &b, "app_main_spin", 20000000U, 1U) == 0,
            "create the two programs again");
         for (i = 0; i < 100000U && (os_task_get_state(t) != OS_TASK_DEAD || os_task_get_state(u) != OS_TASK_DEAD); i++)
         {
@@ -405,7 +406,7 @@ int main(void)
         os_task_delete(u);
 
         /* Deleting a program while its frames are being written: the writes end first, nothing is left. */
-        ok(create(&t, &b, "app_main_big", 4U, 1U) == OS_STATUS_OK, "create the program once more");
+        ok(create(&t, &b, "app_main_big", 4U, 1U) == 0, "create the program once more");
         for (i = 0; i < 100000U && g_pending_count == 0U; i++)
         {
             store_tick();

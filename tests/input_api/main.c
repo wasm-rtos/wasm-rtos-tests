@@ -61,7 +61,7 @@ enum { BUTTONS, KEYBOARD, BEZEL, TOUCH };
 static OsTaskHandle start(Bin* b, const char* entry)
 {
     OsTaskHandle t = NULL;
-    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != 0)
         return NULL;
     return t;
 }
@@ -70,7 +70,7 @@ static OsTaskHandle start(Bin* b, const char* entry)
 static void settle(void)
 {
     uint32_t i;
-    for (i = 0; i < 1000U && os_schedule() == OS_STATUS_OK; i++)
+    for (i = 0; i < 1000U && os_schedule() == 0; i++)
     {
     }
 }
@@ -82,10 +82,10 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     int32_t result = -100000;
     for (i = 0; t && i < 1000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
     {
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(10U);
     }
-    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == OS_STATUS_OK)
+    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == 0)
         result = (int32_t)v.value.i32;
     if (result != 0)
         printf("     %s returned %d\n", entry, (int)result);
@@ -108,27 +108,27 @@ int main(void)
     uint32_t i;
 
     l = fopen("input_api.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load input_api.wasm");
     if (!b.d)
         return 1;
 
     ok(finish(start(&b, "app_main_try"), "app_main_try") == -13, "without devices input-open returns -WR_EUNSUPPORTED");
 
-    ok(hw_input_add("buttons", BUTTONS, &buttons) == OS_STATUS_OK && hw_input_add("keyboard", KEYBOARD, &keyboard) == OS_STATUS_OK &&
-           hw_input_add("bezel", BEZEL, &bezel) == OS_STATUS_OK && hw_input_add("touch", TOUCH, &touch) == OS_STATUS_OK,
+    ok(hw_input_add("buttons", BUTTONS, &buttons) == 0 && hw_input_add("keyboard", KEYBOARD, &keyboard) == 0 &&
+           hw_input_add("bezel", BEZEL, &bezel) == 0 && hw_input_add("touch", TOUCH, &touch) == 0,
        "register buttons, a keyboard, a bezel and a touch screen");
-    ok(hw_input_add("bezel", 9U, &bezel) == OS_STATUS_BUSY && hw_input_add("knob", BEZEL, &bezel) == OS_STATUS_BUSY,
+    ok(hw_input_add("bezel", 9U, &bezel) == -WM_EINUSE && hw_input_add("knob", BEZEL, &bezel) == -WM_EINUSE,
        "names and numbers are registered once");
-    ok(hw_input_add("bad", 9U, &bad) == OS_STATUS_INVALID_ARGUMENT, "repeat needs an interval");
-    ok(hw_input_rotate(BUTTONS, REL_DIAL, 1) == OS_STATUS_INVALID_ARGUMENT &&
-           hw_input_touch(TOUCH, 0U, HW_INPUT_TOUCH_DOWN, 240U, 0U) == OS_STATUS_INVALID_ARGUMENT &&
-           hw_input_text(BUTTONS, 'a') == OS_STATUS_INVALID_ARGUMENT && hw_input_key(TOUCH, KEY_A, 1U) == OS_STATUS_INVALID_ARGUMENT &&
-           hw_input_text(KEYBOARD, 0xD800U) == OS_STATUS_INVALID_ARGUMENT && hw_input_key(42U, KEY_A, 1U) == OS_STATUS_INVALID_ARGUMENT,
+    ok(hw_input_add("bad", 9U, &bad) == -WM_EINVAL, "repeat needs an interval");
+    ok(hw_input_rotate(BUTTONS, REL_DIAL, 1) == -WM_EINVAL &&
+           hw_input_touch(TOUCH, 0U, HW_INPUT_TOUCH_DOWN, 240U, 0U) == -WM_EINVAL &&
+           hw_input_text(BUTTONS, 'a') == -WM_EINVAL && hw_input_key(TOUCH, KEY_A, 1U) == -WM_EINVAL &&
+           hw_input_text(KEYBOARD, 0xD800U) == -WM_EINVAL && hw_input_key(42U, KEY_A, 1U) == -WM_EINVAL,
        "reports that do not fit the device are refused");
 
     /* Before anyone owns the device, what happens is not kept. */
-    ok(hw_input_key(BUTTONS, KEY_SELECT, 1U) == OS_STATUS_OK && hw_input_key(BUTTONS, KEY_SELECT, 0U) == OS_STATUS_OK,
+    ok(hw_input_key(BUTTONS, KEY_SELECT, 1U) == 0 && hw_input_key(BUTTONS, KEY_SELECT, 0U) == 0,
        "an unowned device takes reports");
     t = start(&b, "app_main_buttons");
     settle();

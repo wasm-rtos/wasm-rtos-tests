@@ -56,7 +56,7 @@ static int32_t g_count;
 static uint32_t g_mode = 0xFFFFFFFFU;
 static uint8_t g_running;
 
-static OsStatus fake_start(void* context, uint32_t unit, uint32_t mode, uint32_t filter_ns, uint32_t* out_filter_ns)
+static int fake_start(void* context, uint32_t unit, uint32_t mode, uint32_t filter_ns, uint32_t* out_filter_ns)
 {
     (void)context;
     (void)unit;
@@ -64,23 +64,23 @@ static OsStatus fake_start(void* context, uint32_t unit, uint32_t mode, uint32_t
     g_running = 1U;
     g_count = 0;
     *out_filter_ns = filter_ns;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus fake_read(void* context, uint32_t unit, int32_t* out_count)
+static int fake_read(void* context, uint32_t unit, int32_t* out_count)
 {
     (void)context;
     (void)unit;
     *out_count = g_count;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus fake_write(void* context, uint32_t unit, int32_t count)
+static int fake_write(void* context, uint32_t unit, int32_t count)
 {
     (void)context;
     (void)unit;
     g_count = count;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static void fake_stop(void* context, uint32_t unit)
@@ -120,18 +120,18 @@ int main(void)
     uint32_t i;
 
     l = fopen("arduino_encoder.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load arduino_encoder.wasm");
     if (!b.d)
         return 1;
-    ok(hw_counter_port_set(&port) == OS_STATUS_OK && hw_counter_add("gpio18", 0U, &encoder) == OS_STATUS_OK &&
-           os_output_port_set(&output) == OS_STATUS_OK,
+    ok(hw_counter_port_set(&port) == 0 && hw_counter_add("gpio18", 0U, &encoder) == 0 &&
+           os_output_port_set(&output) == 0,
        "a board with a quadrature encoder on pins 18 and 19");
-    ok(os_task_create(&t, b.d, b.n, "_start", "sketch", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+    ok(os_task_create(&t, b.d, b.n, "_start", "sketch", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
        "start the sketch");
     for (i = 0; t && i < 100000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
     {
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
         {
             /* The sketch is in delay(): the knob turns one detent. */
             g_count += 4;

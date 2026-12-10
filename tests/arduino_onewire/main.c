@@ -251,13 +251,13 @@ static void end_conversions(uint8_t powered)
     }
 }
 
-static OsStatus ow_transaction(void* context, uint32_t bus, const HwOneWireOp* ops, uint32_t count)
+static int ow_transaction(void* context, uint32_t bus, const HwOneWireOp* ops, uint32_t count)
 {
     uint8_t powered = 0U;
     uint32_t i;
     (void)context;
     if (bus != 1U)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     g_power_on = 0U;
     for (i = 0; i < count; i++)
     {
@@ -268,7 +268,7 @@ static OsStatus ow_transaction(void* context, uint32_t bus, const HwOneWireOp* o
         {
         case HW_ONEWIRE_RESET:
             if (!bus_reset())
-                return OS_STATUS_NACK;
+                return -WM_ENACK;
             break;
         case HW_ONEWIRE_WRITE:
         case HW_ONEWIRE_WRITE_BITS:
@@ -287,14 +287,14 @@ static OsStatus ow_transaction(void* context, uint32_t bus, const HwOneWireOp* o
                 g_power_on = 1U;
             break;
         default:
-            return OS_STATUS_INVALID_ARGUMENT;
+            return -WM_EINVAL;
         }
     }
     end_conversions(powered);
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus ow_triplet(void* context, uint32_t bus, uint8_t direction, uint8_t* out_bits)
+static int ow_triplet(void* context, uint32_t bus, uint8_t direction, uint8_t* out_bits)
 {
     uint8_t id;
     uint8_t complement;
@@ -305,13 +305,13 @@ static OsStatus ow_triplet(void* context, uint32_t bus, uint8_t direction, uint8
     if (id && complement)
     {
         *out_bits = 3U;
-        return OS_STATUS_OK;
+        return 0;
     }
     if (id != complement)
         direction = id;
     slot(direction);
     *out_bits = (uint8_t)(id | (complement << 1) | (direction << 2));
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static char g_output[2048];
@@ -346,7 +346,7 @@ int main(void)
     uint32_t i;
 
     l = fopen("arduino_onewire.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load arduino_onewire.wasm");
     if (!b.d)
         return 1;
@@ -354,14 +354,14 @@ int main(void)
     device_init(&g_devices[1], 0x28U, 2U, (int16_t)(-10.125 * 16), 1U, 1U);
     device_init(&g_devices[2], 0x28U, 3U, (int16_t)(30.0625 * 16), 0U, 0U);
     device_init(&g_devices[3], 0x10U, 7U, 0, 0U, 0U);
-    ok(hw_onewire_port_set(&port) == OS_STATUS_OK && hw_onewire_add_bus("gpio4", 1U) == OS_STATUS_OK &&
-           os_output_port_set(&output) == OS_STATUS_OK,
+    ok(hw_onewire_port_set(&port) == 0 && hw_onewire_add_bus("gpio4", 1U) == 0 &&
+           os_output_port_set(&output) == 0,
        "a board with a 1-Wire bus on pin 4: three DS18B20 (one parasite-powered, one in alarm) and a DS18S20");
 
-    ok(os_task_create(&t, b.d, b.n, "_start", "sketch", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+    ok(os_task_create(&t, b.d, b.n, "_start", "sketch", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
        "start the sketch");
     for (i = 0; t && i < 100000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(10U);
     ok(t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_exit_reason(t) == OS_TASK_EXIT_EXPLICIT &&
            os_task_get_exit_code(t) == 0U,

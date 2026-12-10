@@ -63,29 +63,29 @@ int main(void)
     Bin b = {0};
     OsTaskHandle t = NULL;
     l = fopen("entry_detect_app_main.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load entry_detect_app_main.wasm");
     if (b.d)
     {
         OsValue value;
-        ok(os_task_create(&t, b.d, b.n, NULL, "entry_null", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+        ok(os_task_create(&t, b.d, b.n, NULL, "entry_null", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
            "create task with a NULL entry name");
         run_until_dead(t);
         if (t)
         {
             ok(os_task_get_exit_reason(t) == OS_TASK_EXIT_RETURNED, "detected app_main returns");
-            ok(os_task_get_return_value(t, &value) == OS_STATUS_OK && value.type == OS_VALUE_TYPE_I32 && value.value.i32 == 5U,
+            ok(os_task_get_return_value(t, &value) == 0 && value.type == OS_VALUE_TYPE_I32 && value.value.i32 == 5U,
                "detected app_main returned 5");
-            ok(os_task_delete(t) == OS_STATUS_OK, "delete NULL-entry task");
+            ok(os_task_delete(t) == 0, "delete NULL-entry task");
         }
         t = NULL;
-        ok(os_task_create(&t, b.d, b.n, "", "entry_empty", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+        ok(os_task_create(&t, b.d, b.n, "", "entry_empty", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
            "create task with an empty entry name");
         run_until_dead(t);
         if (t)
         {
             ok(os_task_get_exit_reason(t) == OS_TASK_EXIT_RETURNED, "empty entry name also runs app_main");
-            ok(os_task_delete(t) == OS_STATUS_OK, "delete empty-entry task");
+            ok(os_task_delete(t) == 0, "delete empty-entry task");
         }
         free(b.d);
     }

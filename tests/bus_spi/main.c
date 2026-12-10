@@ -57,7 +57,7 @@ static int load(Bin* b)
 static uint32_t g_pin_flags[8];
 static uint8_t g_pin_level[8];
 
-static OsStatus fake_configure(void* context, uint32_t pin, uint32_t flags)
+static int fake_configure(void* context, uint32_t pin, uint32_t flags)
 {
     (void)context;
     g_pin_flags[pin] = flags;
@@ -65,21 +65,21 @@ static OsStatus fake_configure(void* context, uint32_t pin, uint32_t flags)
         g_pin_level[pin] = (flags & HW_GPIO_INIT_HIGH) ? 1U : 0U;
     else
         g_pin_level[pin] = 1U; /* the pull-up */
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus fake_write(void* context, uint32_t pin, uint8_t level)
+static int fake_write(void* context, uint32_t pin, uint8_t level)
 {
     (void)context;
     g_pin_level[pin] = level;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus fake_read(void* context, uint32_t pin, uint8_t* out_level)
+static int fake_read(void* context, uint32_t pin, uint8_t* out_level)
 {
     (void)context;
     *out_level = g_pin_level[pin];
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /*
@@ -92,7 +92,7 @@ static uint32_t g_frequency;
 static uint32_t g_delays;
 static uint8_t g_selected_both;
 
-static OsStatus fake_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
+static int fake_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
                                  const HwSpiOp* ops, uint32_t count)
 {
     static const uint8_t jedec[3] = { 0xEF, 0x40, 0x18 };
@@ -102,7 +102,7 @@ static OsStatus fake_transaction(void* context, uint32_t bus, uint32_t mode, uin
     uint32_t index;
     (void)context;
     if (bus != 0U)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     g_mode = mode;
     g_frequency = frequency_hz;
     g_selected_both |= flash && echo;
@@ -129,7 +129,7 @@ static OsStatus fake_transaction(void* context, uint32_t bus, uint32_t mode, uin
                 op->read[byte] = in;
         }
     }
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static uint32_t g_traces;
@@ -145,7 +145,7 @@ static void trace(void* context, const HwBusTrace* record)
 static OsTaskHandle start(Bin* b, const char* entry)
 {
     OsTaskHandle t = NULL;
-    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != 0)
         return NULL;
     return t;
 }
@@ -157,10 +157,10 @@ static int32_t finish(OsTaskHandle t, const char* entry)
     int32_t result = -100000;
     for (i = 0; t && i < 1000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
     {
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(10U);
     }
-    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == OS_STATUS_OK)
+    if (t && os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == 0)
         result = (int32_t)v.value.i32;
     printf("     %s returned %d\n", entry, (int)result);
     if (t)
@@ -182,16 +182,16 @@ int main(void)
     /* Chip select lines have pull-ups on the board: nothing is selected until driven low. */
     memset(g_pin_level, 1, sizeof(g_pin_level));
     l = fopen("bus_spi.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load bus_spi.wasm");
     if (!b.d)
         return 1;
 
     ok(finish(start(&b, "app_main_try"), "app_main_try") == -13, "without a port spi-open returns -WR_EUNSUPPORTED");
-    ok(hw_gpio_port_set(&gpio) == OS_STATUS_OK && hw_gpio_add_pin("cs-a", CS_A, HW_GPIO_CAN_ALL, 0U) == OS_STATUS_OK &&
-           hw_gpio_add_pin("cs-b", CS_B, HW_GPIO_CAN_ALL, HW_GPIO_ACTIVE_LOW) == OS_STATUS_OK,
+    ok(hw_gpio_port_set(&gpio) == 0 && hw_gpio_add_pin("cs-a", CS_A, HW_GPIO_CAN_ALL, 0U) == 0 &&
+           hw_gpio_add_pin("cs-b", CS_B, HW_GPIO_CAN_ALL, HW_GPIO_ACTIVE_LOW) == 0,
        "register the chip select pins");
-    ok(hw_spi_port_set(&port) == OS_STATUS_OK && hw_spi_add_bus("spi0", 0U, 20000000U) == OS_STATUS_OK,
+    ok(hw_spi_port_set(&port) == 0 && hw_spi_add_bus("spi0", 0U, 20000000U) == 0,
        "install the SPI port and bus spi0, 20 MHz at most");
     hw_bus_trace_set(trace, NULL);
 

@@ -70,27 +70,27 @@ typedef struct
     uint32_t reads;
 } Mem;
 
-static OsStatus mem_write(void* context, uint32_t slot, const void* frame)
+static int mem_write(void* context, uint32_t slot, const void* frame)
 {
     Mem* m = (Mem*)context;
     if (slot >= m->slots)
-        return OS_STATUS_ERROR;
+        return -WM_EIO;
     memcpy(m->frames[slot], frame, FRAME);
     ++m->writes;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /* A store whose reads fail from now on, as a card that went bad. */
 static Mem* g_failing;
 
-static OsStatus mem_read(void* context, uint32_t slot, void* frame)
+static int mem_read(void* context, uint32_t slot, void* frame)
 {
     Mem* m = (Mem*)context;
     if (slot >= m->slots || m == g_failing)
-        return OS_STATUS_ERROR;
+        return -WM_EIO;
     memcpy(frame, m->frames[slot], FRAME);
     ++m->reads;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static Mem g_a, g_b, g_c, g_d;
@@ -114,7 +114,7 @@ static void make(Mem* m, OsPageStore* s, uint32_t slots, uint32_t ram_frames)
 static uint32_t used(const OsPageStore* s)
 {
     OsPageStoreStats st;
-    return os_page_get_store_stats(s, &st) == OS_STATUS_OK ? st.used_slots : 0xFFFFFFFFu;
+    return os_page_get_store_stats(s, &st) == 0 ? st.used_slots : 0xFFFFFFFFu;
 }
 
 /* ---- A saved system in host memory. */
@@ -127,7 +127,7 @@ typedef struct
     uint32_t at;
 } Stream;
 
-static OsStatus stream_write(void* context, const void* data, uint32_t size)
+static int stream_write(void* context, const void* data, uint32_t size)
 {
     Stream* s = (Stream*)context;
     if (s->n + size > s->cap)
@@ -135,34 +135,34 @@ static OsStatus stream_write(void* context, const void* data, uint32_t size)
         uint32_t cap = (s->n + size) * 2U;
         uint8_t* d = realloc(s->d, cap);
         if (!d)
-            return OS_STATUS_OUT_OF_MEMORY;
+            return -WM_ENOMEM;
         s->d = d;
         s->cap = cap;
     }
     memcpy(s->d + s->n, data, size);
     s->n += size;
-    return OS_STATUS_OK;
+    return 0;
 }
 
-static OsStatus stream_read(void* context, void* data, uint32_t size)
+static int stream_read(void* context, void* data, uint32_t size)
 {
     Stream* s = (Stream*)context;
     if (size > s->n - s->at)
-        return OS_STATUS_INVALID_ARGUMENT;
+        return -WM_EINVAL;
     memcpy(data, s->d + s->at, size);
     s->at += size;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static Bin g_bin;
 
-static OsStatus find(void* context, const char* name, const uint8_t** out_bytes, uint32_t* out_size)
+static int find(void* context, const char* name, const uint8_t** out_bytes, uint32_t* out_size)
 {
     (void)context;
     (void)name;
     *out_bytes = g_bin.d;
     *out_size = g_bin.n;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /* ---- Running */
@@ -170,14 +170,14 @@ static OsStatus find(void* context, const char* name, const uint8_t** out_bytes,
 static OsTaskHandle start(const char* name)
 {
     OsTaskHandle t = NULL;
-    return os_task_create(&t, g_bin.d, g_bin.n, "app_main", name, 8192U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK ? t : NULL;
+    return os_task_create(&t, g_bin.d, g_bin.n, "app_main", name, 8192U, OS_TASK_PRIORITY_NORMAL) == 0 ? t : NULL;
 }
 
 static void run(uint32_t ms)
 {
     for (uint32_t i = 0; i < ms; i++)
     {
-        for (int s = 0; s < 8 && os_schedule() == OS_STATUS_OK; s++)
+        for (int s = 0; s < 8 && os_schedule() == 0; s++)
         {
         }
         os_tick(1U);
@@ -202,7 +202,7 @@ static void run_to_end(OsTaskHandle* t, int count)
 static int32_t result_of(OsTaskHandle t)
 {
     OsValue v;
-    return os_task_get_return_value(t, &v) == OS_STATUS_OK ? v.value.i32 : -1;
+    return os_task_get_return_value(t, &v) == 0 ? v.value.i32 : -1;
 }
 
 static int32_t expected(void)
@@ -218,7 +218,8 @@ static int32_t expected(void)
     return (int32_t)(sum & 0x7fffffff);
 }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
+                                         &os_error_texts.part};
 
 int main(void)
 {
@@ -232,13 +233,13 @@ int main(void)
     os_init(g_parts, WM_COUNT(g_parts));
     make(&g_a, &g_store_a, 256U, 8U);
     make(&g_b, &g_store_b, 30U, 0U);
-    ok(os_page_store_set(&g_store_a) == OS_STATUS_OK, "set store A, with 8 frames of RAM");
-    ok(os_page_store_add(&g_store_b, 5U) == OS_STATUS_OK, "add store B at priority 5");
+    ok(os_page_store_set(&g_store_a) == 0, "set store A, with 8 frames of RAM");
+    ok(os_page_store_add(&g_store_b, 5U) == 0, "add store B at priority 5");
     {
         OsPageStore bad = g_store_b;
         bad.ram_frames = 4U;
-        ok(os_page_store_add(&bad, 1U) == OS_STATUS_INVALID_ARGUMENT, "an added store cannot bring RAM");
-        ok(os_page_store_add(&g_store_b, 1U) == OS_STATUS_BUSY, "nor be added twice");
+        ok(os_page_store_add(&bad, 1U) == -WM_EINVAL, "an added store cannot bring RAM");
+        ok(os_page_store_add(&g_store_b, 1U) == -WM_EBUSY, "nor be added twice");
     }
     {
         OsTaskHandle t = start("one");
@@ -247,7 +248,7 @@ int main(void)
         run(20);
         ok(used(&g_store_b) == 30U && used(&g_store_a) > 0U, "B full: frames spill to A");
         uint32_t a_writes = g_a.writes, b_writes = g_b.writes;
-        ok(os_page_store_priority(&g_store_a, 9U) == OS_STATUS_OK, "A to priority 9 while it runs");
+        ok(os_page_store_priority(&g_store_a, 9U) == 0, "A to priority 9 while it runs");
         run(5);
         ok(g_a.writes > a_writes && used(&g_store_b) <= 30U, "new frames go to A now");
         (void)b_writes;
@@ -264,7 +265,7 @@ int main(void)
     {
         static const WmPartList base = {&wm_part_list, g_parts, WM_COUNT(g_parts)};
         static const WmPart* const listed[] = {&base.part, &g_store_a.part, &g_store_b.part};
-        ok(os_init(listed, WM_COUNT(listed)) == OS_STATUS_OK, "two stores listed: the first turns paging on");
+        ok(os_init(listed, WM_COUNT(listed)) == 0, "two stores listed: the first turns paging on");
     }
     {
         OsTaskHandle t = start("turns");
@@ -290,14 +291,14 @@ int main(void)
         OsTaskHandle t[2] = { start("moved"), start("swapped") };
         run(6);
         uint32_t before_swap = used(&g_store_b);
-        ok(os_task_swap_out(t[1]) == OS_STATUS_OK && t[1]->swap_image.count > 0U, "swap one program out");
+        ok(os_task_swap_out(t[1]) == 0 && t[1]->swap_image.count > 0U, "swap one program out");
         uint32_t b_used = used(&g_store_b);
         /* Its state (and frames still in RAM) went to B, the highest priority with room. */
         ok(before_swap > 20U && b_used >= before_swap + t[1]->swap_image.count, "frames and the swapped state are on B");
-        ok(os_page_store_remove(&g_store_b) == OS_STATUS_BUSY && used(&g_store_b) == b_used,
+        ok(os_page_store_remove(&g_store_b) == -WM_EBUSY && used(&g_store_b) == b_used,
            "removing B with too few slots elsewhere is refused, nothing moved");
-        ok(os_page_store_add(&g_store_d, 2U) == OS_STATUS_OK, "add store D");
-        ok(os_page_store_remove(&g_store_b) == OS_STATUS_OK && used(&g_store_b) == 0xFFFFFFFFu,
+        ok(os_page_store_add(&g_store_d, 2U) == 0, "add store D");
+        ok(os_page_store_remove(&g_store_b) == 0 && used(&g_store_b) == 0xFFFFFFFFu,
            "now B leaves");
         ok(used(&g_store_a) + used(&g_store_c) + used(&g_store_d) > 0U && g_d.writes > 0U,
            "its frames went to the other stores");
@@ -324,7 +325,7 @@ int main(void)
         OsTaskHandle on_kept = start("on_kept");
         run(4);
         ok(used(&g_store_c) > 0U, "another, started after K came, pages to K");
-        ok(os_page_store_lost(&g_store_b) == OS_STATUS_OK && used(&g_store_b) == 0xFFFFFFFFu, "L is lost");
+        ok(os_page_store_lost(&g_store_b) == 0 && used(&g_store_b) == 0xFFFFFFFFu, "L is lost");
         ok(dead(on_lost) && os_task_get_exit_reason(on_lost) == OS_TASK_EXIT_WASM_ERROR &&
                os_task_get_error(on_lost) && strstr(os_task_get_error(on_lost), "page store gone"),
            "the program with frames on L ends: page store gone");
@@ -348,14 +349,14 @@ int main(void)
         uint32_t id = os_task_get_id(t);
         Stream s = {0};
         run(6);
-        ok(used(&g_store_b) > 0U && os_system_save(stream_write, &s) == OS_STATUS_OK, "save, frames on two stores");
+        ok(used(&g_store_b) > 0U && os_system_save(stream_write, &s) == 0, "save, frames on two stores");
         os_shutdown();
         os_init(g_parts, WM_COUNT(g_parts));
         make(&g_a, &g_store_a, 256U, 8U);
         make(&g_b, &g_store_b, 256U, 0U);
         os_page_store_set(&g_store_a);
         os_page_store_add(&g_store_b, 5U);
-        ok(os_system_restore(stream_read, &s, find, NULL, 0U) == OS_STATUS_OK, "restore on fresh stores");
+        ok(os_system_restore(stream_read, &s, find, NULL, 0U) == 0, "restore on fresh stores");
         t = os_task_find_by_id(id);
         run_to_end(&t, 1);
         ok(t && result_of(t) == want, "it ends with its result");

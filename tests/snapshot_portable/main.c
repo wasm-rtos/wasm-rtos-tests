@@ -60,7 +60,7 @@ static const uint8_t other_module[] = {
 static OsTaskHandle create(Bin* b)
 {
     OsTaskHandle t = NULL;
-    if (os_task_create(&t, b->d, b->n, "app_main", "portable", 0U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create(&t, b->d, b->n, "app_main", "portable", 0U, OS_TASK_PRIORITY_NORMAL) != 0)
         return NULL;
     return t;
 }
@@ -68,7 +68,7 @@ static OsTaskHandle create(Bin* b)
 static uint32_t result_of(OsTaskHandle t)
 {
     OsValue v;
-    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != OS_STATUS_OK)
+    if (!t || os_task_get_state(t) != OS_TASK_DEAD || os_task_get_return_value(t, &v) != 0)
         return 0xdeadU;
     return (uint32_t)v.value.i32;
 }
@@ -88,7 +88,7 @@ int main(void)
     int ok_all = 1;
 
     l = fopen("snapshot_portable.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load snapshot_portable.wasm");
     if (!b.d)
         return 1;
@@ -115,15 +115,15 @@ int main(void)
         os_schedule();
         if (os_task_get_state(t) == OS_TASK_DEAD)
             break;
-        ok_all = os_task_get_snapshot_size(t, &size) == OS_STATUS_OK && size > 0U;
+        ok_all = os_task_get_snapshot_size(t, &size) == 0 && size > 0U;
         if (!ok_all)
             break;
         free(image);
         image = malloc(size);
-        ok_all = image && os_task_save_snapshot(t, image, size, &size) == OS_STATUS_OK;
+        ok_all = image && os_task_save_snapshot(t, image, size, &size) == 0;
         next = ok_all ? create(&b) : NULL;
-        ok_all = ok_all && next && os_task_load_snapshot(next, image, size) == OS_STATUS_OK;
-        if (os_task_get_memory_usage(t, &usage) == OS_STATUS_OK)
+        ok_all = ok_all && next && os_task_load_snapshot(next, image, size) == 0;
+        if (os_task_get_memory_usage(t, &usage) == 0)
             memory_bytes = usage.linear_memory_bytes;
         if (size > largest)
             largest = size;
@@ -142,17 +142,17 @@ int main(void)
     t = create(&b);
     os_schedule();
     size = 0U;
-    ok(os_task_get_snapshot_size(t, &size) == OS_STATUS_OK, "take one more snapshot");
+    ok(os_task_get_snapshot_size(t, &size) == 0, "take one more snapshot");
     free(image);
     image = malloc(size);
-    ok(image && os_task_save_snapshot(t, image, size, &size) == OS_STATUS_OK, "save it");
+    ok(image && os_task_save_snapshot(t, image, size, &size) == 0, "save it");
     {
         OsTaskHandle other = NULL;
         OsTaskHandle fresh = NULL;
 
         ok(os_task_create(&other, (uint8_t*)other_module, sizeof(other_module), "app_main", "other", 0U,
-                          OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK &&
-               os_task_load_snapshot(other, image, size) != OS_STATUS_OK,
+                          OS_TASK_PRIORITY_NORMAL) == 0 &&
+               os_task_load_snapshot(other, image, size) != 0,
            "another program refuses the snapshot");
         while (other && os_task_get_state(other) != OS_TASK_DEAD)
             os_schedule();
@@ -161,9 +161,9 @@ int main(void)
 
         /* Nothing is scheduled until both loads are done. */
         fresh = create(&b);
-        ok(os_task_load_snapshot(fresh, image, size / 2U) != OS_STATUS_OK, "a truncated snapshot is refused");
-        ok(os_task_load_snapshot(fresh, image, size) == OS_STATUS_OK, "the same task then loads the whole one");
-        ok(os_task_load_snapshot(fresh, image, size) == OS_STATUS_BUSY, "a task that has state refuses another load");
+        ok(os_task_load_snapshot(fresh, image, size / 2U) != 0, "a truncated snapshot is refused");
+        ok(os_task_load_snapshot(fresh, image, size) == 0, "the same task then loads the whole one");
+        ok(os_task_load_snapshot(fresh, image, size) == -WM_EBUSY, "a task that has state refuses another load");
         while (fresh && os_task_get_state(fresh) != OS_TASK_DEAD)
             os_schedule();
         ok(result_of(fresh) == expected, "it finishes with the right answer");

@@ -58,16 +58,16 @@ int main(void)
     OsValue value;
     uint32_t slices = 0U;
     l = fopen("preempt_memory_grow.log", "a");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(OS_TASK_SLICE_FUEL == 1ULL, "kernel preempts after every unit of work");
     ok(load(&b), "load preempt_memory_grow.wasm");
     if (b.d)
     {
-        ok(os_task_create(&t, b.d, b.n, NULL, "grow", 65536U, OS_TASK_PRIORITY_NORMAL) == OS_STATUS_OK && t,
+        ok(os_task_create(&t, b.d, b.n, NULL, "grow", 65536U, OS_TASK_PRIORITY_NORMAL) == 0 && t,
            "create task");
         while (t && os_task_get_state(t) != OS_TASK_DEAD)
         {
-            if (os_schedule() == OS_STATUS_WASM_ERROR)
+            if (os_schedule() == -WM_EBADPROGRAM)
                 break;
             ++slices;
         }
@@ -75,9 +75,9 @@ int main(void)
         {
             printf("slices: %u\n", slices);
             ok(os_task_get_exit_reason(t) == OS_TASK_EXIT_RETURNED, "task returns without a trap");
-            ok(os_task_get_return_value(t, &value) == OS_STATUS_OK && value.value.i32 == 755949116U,
+            ok(os_task_get_return_value(t, &value) == 0 && value.value.i32 == 755949116U,
                "checksum matches an uninterrupted run");
-            ok(os_task_delete(t) == OS_STATUS_OK, "delete task");
+            ok(os_task_delete(t) == 0, "delete task");
         }
         free(b.d);
     }

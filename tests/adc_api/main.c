@@ -50,21 +50,21 @@ static int load(Bin* b)
 }
 
 /* Channel 6: a potentiometer at mid travel. Channel 9: a battery divider whose port reports too much. */
-static OsStatus adc_read(void* context, uint32_t channel, uint32_t* out_raw)
+static int adc_read(void* context, uint32_t channel, uint32_t* out_raw)
 {
     (void)context;
     *out_raw = channel == 6U ? 2048U : 5000U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 /* Only the battery has a calibration curve in this port. */
-static OsStatus adc_read_mv(void* context, uint32_t channel, uint32_t* out_mv)
+static int adc_read_mv(void* context, uint32_t channel, uint32_t* out_mv)
 {
     (void)context;
     if (channel != 9U)
-        return OS_STATUS_UNSUPPORTED;
+        return -WM_EUNSUPPORTED;
     *out_mv = 3987U;
-    return OS_STATUS_OK;
+    return 0;
 }
 
 static int32_t run(Bin* b, const char* entry)
@@ -73,12 +73,12 @@ static int32_t run(Bin* b, const char* entry)
     OsValue v;
     uint32_t i;
     int32_t result = -100000;
-    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != OS_STATUS_OK)
+    if (os_task_create(&t, b->d, b->n, entry, entry, 0U, OS_TASK_PRIORITY_NORMAL) != 0)
         return result;
     for (i = 0; i < 1000U && os_task_get_state(t) != OS_TASK_DEAD; i++)
-        if (os_schedule() == OS_STATUS_NO_READY_TASKS)
+        if (os_schedule() == -WM_EEMPTY)
             os_tick(1U);
-    if (os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == OS_STATUS_OK)
+    if (os_task_get_state(t) == OS_TASK_DEAD && os_task_get_return_value(t, &v) == 0)
         result = (int32_t)v.value.i32;
     printf("     %s returned %d\n", entry, (int)result);
     os_task_delete(t);
@@ -98,23 +98,23 @@ int main(void)
     HwAdcInfo bad = { 0U, 3300U };
 
     l = fopen("adc_api.log", "w");
-    ok(os_init(g_parts, WM_COUNT(g_parts)) == OS_STATUS_OK, "initialize OS");
+    ok(os_init(g_parts, WM_COUNT(g_parts)) == 0, "initialize OS");
     ok(load(&b), "load adc_api.wasm");
     if (!b.d)
         return 1;
 
     ok(run(&b, "app_main_try") == -13, "without a port adc-open returns -WR_EUNSUPPORTED");
-    ok(hw_adc_port_set(&broken) == OS_STATUS_INVALID_ARGUMENT && hw_adc_port_set(&plain) == OS_STATUS_OK,
+    ok(hw_adc_port_set(&broken) == -WM_EINVAL && hw_adc_port_set(&plain) == 0,
        "a port needs read");
     ok(run(&b, "app_main_try") == -13, "without channels too");
-    ok(hw_adc_add_channel("a0", 6U, &pot) == OS_STATUS_OK && hw_adc_add_channel("battery", 9U, &battery) == OS_STATUS_OK,
+    ok(hw_adc_add_channel("a0", 6U, &pot) == 0 && hw_adc_add_channel("battery", 9U, &battery) == 0,
        "register a potentiometer and a battery divider");
-    ok(hw_adc_add_channel("a0", 7U, &pot) == OS_STATUS_BUSY && hw_adc_add_channel("x", 6U, &pot) == OS_STATUS_BUSY &&
-           hw_adc_add_channel("bad", 8U, &bad) == OS_STATUS_INVALID_ARGUMENT,
+    ok(hw_adc_add_channel("a0", 7U, &pot) == -WM_EINUSE && hw_adc_add_channel("x", 6U, &pot) == -WM_EINUSE &&
+           hw_adc_add_channel("bad", 8U, &bad) == -WM_EINVAL,
        "names and numbers once; a channel has a resolution");
     ok(run(&b, "app_main_read") == 0, "properties, shared reads, millivolts by scale, clamping, errors");
     ok(run(&b, "app_main_calibrated") == 6600, "without read_mv the battery is scaled: 1023 of 1023 is 6600 mV");
-    ok(hw_adc_port_set(&calibrated) == OS_STATUS_OK && run(&b, "app_main_calibrated") == 3987,
+    ok(hw_adc_port_set(&calibrated) == 0 && run(&b, "app_main_calibrated") == 3987,
        "a port's calibration wins");
     ok(run(&b, "app_main_read") == 0, "channels the port does not calibrate are still scaled by the kernel");
 
