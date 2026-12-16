@@ -13,3 +13,8 @@ PASS default output bypasses the removed port
 PASS reinitialize with a port set
 PASS os_init clears the output port
 PASS clean OS state
+PASS an older output port detached leaves the newer
+PASS the current output port detached is cleared
+PASS an older clock port detached leaves the newer
+PASS the current clock port detached is cleared
+PASS a clock port before os_init refused
