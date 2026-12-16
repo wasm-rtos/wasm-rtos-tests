@@ -92,6 +92,36 @@ static void run_until_dead(OsTaskHandle a, OsTaskHandle b)
 }
 
 
+static uint32_t clock_now(void* context)
+{
+    (void)context;
+    return 0U;
+}
+
+/*
+ * Ports as parts attached alone: detaching one that another replaced since
+ * leaves the newer in place; the current one detached clears it. A clock
+ * before os_init is refused, the kernel not started from inside its attach.
+ */
+static void ports_alone(OsOutputPort* port)
+{
+    OsOutputPort older = {&os_output_port, port->context, port->write};
+    OsClockPort clock = {&os_clock_port, clock_now, NULL, NULL, NULL};
+    OsClockPort older_clock = {&os_clock_port, clock_now, NULL, NULL, NULL};
+    ok(wm_part_attach(&older.part) == 0 && wm_part_attach(&port->part) == 0 && wm_part_detach(&older.part) == 0 &&
+           os_ports.output == port,
+       "an older output port detached leaves the newer");
+    ok(wm_part_detach(&port->part) == 0 && os_ports.output != port, "the current output port detached is cleared");
+    ok(wm_part_attach(&older_clock.part) == 0 && wm_part_attach(&clock.part) == 0 &&
+           wm_part_detach(&older_clock.part) == 0 && os_ports.clock == &clock,
+       "an older clock port detached leaves the newer");
+    ok(wm_part_detach(&clock.part) == 0 && os_ports.clock != &clock, "the current clock port detached is cleared");
+    os_shutdown();
+    ok(wm_part_attach(&clock.part) == -WM_EINVAL && wm_last_reason() == OS_REASON_NOT_STARTED && os_ports.clock != &clock &&
+           !g_os.initialized,
+       "a clock port before os_init refused");
+}
+
 static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
@@ -156,6 +186,7 @@ int main(void)
         free(b.d);
     }
     ok(os_get_task_count() == 0U, "clean OS state");
+    ports_alone(&port);
     os_shutdown();
     if (l)
         fclose(l);
