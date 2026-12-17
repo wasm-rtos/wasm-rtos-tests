@@ -58,14 +58,13 @@ static uint32_t g_fills;
 static uint32_t g_flushes;
 static uint8_t g_brightness;
 
-static int fake_write(void* context, uint32_t display, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
-                           uint32_t format, const void* pixels, uint32_t size)
+static int64_t fake_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    const uint8_t* bytes = (const uint8_t*)pixels;
+    uint32_t display = args[0], x = args[1], y = args[2], width = args[3], height = args[4], format = args[5];
+    const uint8_t* bytes = (const uint8_t*)wm_args_pointer(args + 6);
     uint32_t row;
     uint32_t column;
-    (void)context;
-    (void)size;
+    (void)self, (void)method;
     g_writes++;
     for (row = 0; row < height; row++)
     {
@@ -96,12 +95,13 @@ static int fake_write(void* context, uint32_t display, uint32_t x, uint32_t y, u
 }
 
 /* Only the LCD has a fill of its own; for the OLED the kernel writes rows. */
-static int fake_fill(void* context, uint32_t display, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
-                          uint32_t format, uint32_t color)
+static int64_t fake_fill(const WmObject* self, uint32_t method, const uint32_t* args)
 {
+    uint32_t display = args[0], x = args[1], y = args[2], width = args[3], height = args[4], format = args[5];
+    uint32_t color = args[6];
     uint32_t row;
     uint32_t column;
-    (void)context;
+    (void)self, (void)method;
     if (display != 0U || format != HW_DISPLAY_RGB565)
         return -WM_EUNSUPPORTED;
     g_fills++;
@@ -111,19 +111,17 @@ static int fake_fill(void* context, uint32_t display, uint32_t x, uint32_t y, ui
     return 0;
 }
 
-static int fake_flush(void* context, uint32_t display)
+static int64_t fake_flush(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    (void)display;
+    (void)self, (void)method, (void)args;
     g_flushes++;
     return 0;
 }
 
-static int fake_brightness(void* context, uint32_t display, uint8_t level)
+static int64_t fake_brightness(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    (void)display;
-    g_brightness = level;
+    (void)self, (void)method;
+    g_brightness = (uint8_t)args[1];
     return 0;
 }
 
@@ -162,8 +160,10 @@ static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
 int main(void)
 {
     Bin b = {0};
-    HwDisplayPort port = { &hw_display_port, NULL, fake_write, fake_fill, fake_flush, fake_brightness };
-    HwDisplayPort no_write = { &hw_display_port, NULL, NULL, NULL, NULL, NULL };
+    static const WmMethodCall calls[] = { fake_write, fake_fill, fake_flush, fake_brightness };
+    static const WmMethodCall no_calls[] = { NULL, NULL, NULL, NULL };
+    WmObject port = { &hw_display_port, calls };
+    WmObject no_write = { &hw_display_port, no_calls };
     HwDisplayInfo round_lcd = { 240U, 240U, HW_DISPLAY_ROUND, HW_DISPLAY_RGB565, 260U,
                                 HW_DISPLAY_FORMAT_BIT(HW_DISPLAY_RGB565) | HW_DISPLAY_FORMAT_BIT(HW_DISPLAY_XRGB8888),
                                 1U, 200U };

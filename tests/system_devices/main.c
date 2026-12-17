@@ -240,28 +240,31 @@ static int64_t counter_stop(const WmObject* self, uint32_t method, const uint32_
     return 0;
 }
 
-static int pulse_configure(void* c, uint32_t pin, uint32_t flags)
+static int64_t pulse_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c;
-    g_hw.pulse_flags[pin] = flags | 0x100U;
+    (void)self, (void)method;
+    g_hw.pulse_flags[args[0]] = args[1] | 0x100U;
     return 0;
 }
 
-static int pulse_send(void* c, uint32_t pin, const uint32_t* items, uint32_t count, uint32_t carrier_hz)
+/* send and finish: done. */
+static int64_t pulse_done(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c, (void)pin, (void)items, (void)count, (void)carrier_hz;
+    (void)self, (void)method, (void)args;
     return 0;
 }
 
-static void pulse_finish(void* c, uint32_t pin)
+static int64_t pulse_release(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c, (void)pin;
+    (void)self, (void)method;
+    g_hw.pulse_flags[args[0]] = 0;
+    return 0;
 }
 
-static void pulse_release(void* c, uint32_t pin)
+static int64_t pulse_resolution(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c;
-    g_hw.pulse_flags[pin] = 0;
+    (void)self, (void)method, (void)args;
+    return 125;
 }
 
 static int64_t uart_configure(const WmObject* self, uint32_t method, const uint32_t* args)
@@ -316,17 +319,16 @@ static int onewire_transaction(void* c, uint32_t bus, const HwOneWireOp* ops, ui
     return 0;
 }
 
-static int display_write(void* c, uint32_t display, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
-                              uint32_t format, const void* pixels, uint32_t size)
+static int64_t display_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c, (void)display, (void)x, (void)y, (void)width, (void)height, (void)format, (void)pixels, (void)size;
+    (void)self, (void)method, (void)args;
     return 0;
 }
 
-static int display_brightness(void* c, uint32_t display, uint8_t level)
+static int64_t display_brightness(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c;
-    g_hw.brightness[display] = level;
+    (void)self, (void)method;
+    g_hw.brightness[args[0]] = (uint8_t)args[1];
     return 0;
 }
 
@@ -340,13 +342,16 @@ static const WmMethodCall g_adc_port_calls[] = {adc_read, NULL};
 static const WmObject g_adc_port = {&hw_adc_port, g_adc_port_calls};
 static const WmMethodCall g_counter_port_calls[] = {counter_start, counter_read, counter_write, NULL, counter_stop};
 static const WmObject g_counter_port = {&hw_counter_port, g_counter_port_calls};
-static const HwPulsePort g_pulse_port = { &hw_pulse_port, NULL, pulse_configure, pulse_send, NULL, NULL, pulse_finish, pulse_release, 125U };
+static const WmMethodCall g_pulse_calls[] = {pulse_configure, pulse_done, NULL, NULL, pulse_done, pulse_release,
+                                             pulse_resolution};
+static const WmObject g_pulse_port = {&hw_pulse_port, g_pulse_calls};
 static const WmMethodCall g_uart_calls[] = {uart_configure, uart_write, NULL};
 static const WmObject g_uart_port = {&hw_uart_port, g_uart_calls};
 static const HwI2cPort g_i2c_port = { &hw_i2c_port, NULL, i2c_transaction, NULL };
 static const HwSpiPort g_spi_port = { &hw_spi_port, NULL, spi_transaction, NULL };
 static const HwOneWirePort g_onewire_port = { &hw_onewire_port, NULL, onewire_transaction, NULL, NULL };
-static const HwDisplayPort g_display_port = { &hw_display_port, NULL, display_write, NULL, NULL, display_brightness };
+static const WmMethodCall g_display_calls[] = {display_write, NULL, NULL, display_brightness};
+static const WmObject g_display_port = {&hw_display_port, g_display_calls};
 
 /* Which devices the firmware registers this time. */
 static int g_with_counter = 1;

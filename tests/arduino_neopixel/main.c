@@ -94,53 +94,62 @@ static uint32_t g_configured[32];
 static uint32_t g_released[32];
 static uint32_t g_stray;
 
-static int rmt_configure(void* context, uint32_t pin, uint32_t flags)
+static int64_t rmt_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    g_configured[pin] = flags | 0x100U;
+    (void)self, (void)method;
+    g_configured[args[0]] = args[1] | 0x100U;
     return 0;
 }
 
 /* Only the latch after the bytes is expected: one low item. */
-static int rmt_send(void* context, uint32_t pin, const uint32_t* items, uint32_t count, uint32_t carrier_hz)
+static int64_t rmt_send(const WmObject* self, uint32_t method, const uint32_t* args)
 {
     Frame* last = g_frame_count ? &g_frames[g_frame_count - 1U] : NULL;
-    (void)context;
-    if (!last || last->pin != pin || last->latch || count != 1U || carrier_hz != 0U)
+    (void)self, (void)method;
+    if (!last || last->pin != args[0] || last->latch || args[1 + WM_POINTER_CELLS] != 4U ||
+        args[2 + WM_POINTER_CELLS] != 0U)
         g_stray++;
     else
-        last->latch = items[0];
+        memcpy(&last->latch, wm_args_pointer(args + 1), 4U);
     return 0;
 }
 
-static int rmt_send_bits(void* context, uint32_t pin, const uint8_t* data, uint32_t length, const uint32_t timing[4])
+static int64_t rmt_send_bits(const WmObject* self, uint32_t method, const uint32_t* args)
 {
+    uint32_t length = args[1 + WM_POINTER_CELLS];
     Frame* frame;
-    (void)context;
+    (void)self, (void)method;
     if (g_frame_count == 8U || length > 16U)
     {
         g_stray++;
         return 0;
     }
     frame = &g_frames[g_frame_count++];
-    frame->pin = pin;
-    memcpy(frame->bytes, data, length);
+    frame->pin = args[0];
+    memcpy(frame->bytes, wm_args_pointer(args + 1), length);
     frame->length = length;
-    memcpy(frame->timing, timing, sizeof(frame->timing));
+    memcpy(frame->timing, args + 2 + WM_POINTER_CELLS, sizeof(frame->timing));
     frame->latch = 0U;
     return 0;
 }
 
-static void rmt_finish(void* context, uint32_t pin)
+static int64_t rmt_finish(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    (void)pin;
+    (void)self, (void)method, (void)args;
+    return 0;
 }
 
-static void rmt_release(void* context, uint32_t pin)
+static int64_t rmt_release(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    g_released[pin]++;
+    (void)self, (void)method;
+    g_released[args[0]]++;
+    return 0;
+}
+
+static int64_t rmt_resolution(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method, (void)args;
+    return 25;
 }
 
 static char g_output[1024];
@@ -182,7 +191,9 @@ int main(void)
     Bin b = {0};
     static const WmMethodCall gpio_calls[] = {gpio_configure, gpio_write, gpio_read};
     WmObject gpio = {&hw_gpio_port, gpio_calls};
-    HwPulsePort rmt = { &hw_pulse_port, NULL, rmt_configure, rmt_send, rmt_send_bits, NULL, rmt_finish, rmt_release, 25U };
+    static const WmMethodCall rmt_calls[] = { rmt_configure, rmt_send, rmt_send_bits, NULL,
+                                              rmt_finish, rmt_release, rmt_resolution };
+    WmObject rmt = { &hw_pulse_port, rmt_calls };
     OsOutputPort output = { &os_output_port, NULL, capture };
     OsTaskHandle t = NULL;
     uint32_t i;
