@@ -1,0 +1,12 @@
+PASS initialize OS
+PASS load the program and the store module
+PASS instantiate the store module
+PASS its exports make the store's slots: write and read, nothing in the background
+PASS install it as the page store: 8 frames of RAM, 256 slots
+PASS create a program that grows by 4 pages
+PASS it reads back everything it wrote
+PASS frames went into the module's memory and came back
+PASS RAM never held more than 8 frames
+PASS a deleted program leaves no frames, slots or promises
+PASS create two programs
+PASS both read back what they wrote
