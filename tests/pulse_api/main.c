@@ -97,16 +97,18 @@ static uint32_t g_idle;
 static uint32_t g_timeout;
 static uint32_t g_pending_pin = 0xFFFFFFFFU;
 
-static int rmt_configure(void* context, uint32_t pin, uint32_t flags)
+static int64_t rmt_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    g_configured[pin] = flags | 0x100U;
+    (void)self, (void)method;
+    g_configured[args[0]] = args[1] | 0x100U;
     return 0;
 }
 
-static int rmt_send(void* context, uint32_t pin, const uint32_t* items, uint32_t count, uint32_t carrier_hz)
+static int64_t rmt_send(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    uint32_t pin = args[0], count = args[1 + WM_POINTER_CELLS] / 4U, carrier_hz = args[2 + WM_POINTER_CELLS];
+    const void* items = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     if (g_sent_count + count <= 128U)
     {
         memcpy(g_sent + g_sent_count, items, count * 4U);
@@ -119,26 +121,26 @@ static int rmt_send(void* context, uint32_t pin, const uint32_t* items, uint32_t
     return -WM_EINPROGRESS;
 }
 
-static int rmt_send_bits(void* context, uint32_t pin, const uint8_t* data, uint32_t length, const uint32_t timing[4])
+static int64_t rmt_send_bits(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    memcpy(g_bits, data, length < 16U ? length : 16U);
+    uint32_t length = args[1 + WM_POINTER_CELLS];
+    (void)self, (void)method;
+    memcpy(g_bits, wm_args_pointer(args + 1), length < 16U ? length : 16U);
     g_bits_length = length;
-    memcpy(g_timing, timing, sizeof(g_timing));
-    g_pending_pin = pin;
+    memcpy(g_timing, args + 2 + WM_POINTER_CELLS, sizeof(g_timing));
+    g_pending_pin = args[0];
     return -WM_EINPROGRESS;
 }
 
-static int rmt_receive(void* context, uint32_t pin, uint32_t* items, uint32_t max, uint32_t idle_ns,
-                            uint32_t timeout_ms, uint32_t* out_count)
+/* Keeps the buffer past -WM_EINPROGRESS: a native port may (hw.h). */
+static int64_t rmt_receive(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    (void)out_count;
-    g_capture = items;
-    g_capture_max = max;
-    g_idle = idle_ns;
-    g_timeout = timeout_ms;
-    g_pending_pin = pin;
+    (void)self, (void)method;
+    g_capture = (uint32_t*)wm_args_pointer(args + 1);
+    g_capture_max = args[1 + WM_POINTER_CELLS] / 4U;
+    g_idle = args[2 + WM_POINTER_CELLS];
+    g_timeout = args[3 + WM_POINTER_CELLS];
+    g_pending_pin = args[0];
     return -WM_EINPROGRESS;
 }
 
@@ -151,19 +153,27 @@ static void complete(int status, uint32_t count)
 }
 
 /* Ends a capture with nothing captured, as if the kernel cut it short. */
-static void rmt_finish(void* context, uint32_t pin)
+static int64_t rmt_finish(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
     g_finishes++;
-    if (g_pending_pin == pin)
+    if (g_pending_pin == args[0])
         complete(g_capture != NULL ? -WM_EABORTED : 0, 0U);
+    return 0;
 }
 
-static void rmt_release(void* context, uint32_t pin)
+static int64_t rmt_release(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    (void)pin;
+    (void)self, (void)method, (void)args;
     g_released++;
+    return 0;
+}
+
+/* 25 ns a tick, as at 40 MHz. */
+static int64_t rmt_resolution(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method, (void)args;
+    return 25;
 }
 
 /* What an infrared receiver module captures from a NEC frame (inverted, slightly off). */
@@ -219,8 +229,11 @@ int main(void)
     Bin b = {0};
     static const WmMethodCall gpio_calls[] = {gpio_configure, gpio_write, gpio_read};
     WmObject gpio = {&hw_gpio_port, gpio_calls};
-    HwPulsePort rmt = { &hw_pulse_port, NULL, rmt_configure, rmt_send, rmt_send_bits, rmt_receive, rmt_finish, rmt_release, 25U };
-    HwPulsePort broken = { &hw_pulse_port, NULL, rmt_configure, rmt_send, NULL, NULL, NULL, rmt_release, 25U };
+    static const WmMethodCall rmt_calls[] = { rmt_configure, rmt_send, rmt_send_bits, rmt_receive,
+                                              rmt_finish, rmt_release, rmt_resolution };
+    static const WmMethodCall broken_calls[] = { rmt_configure, rmt_send, NULL, NULL, NULL, rmt_release, rmt_resolution };
+    WmObject rmt = { &hw_pulse_port, rmt_calls };
+    WmObject broken = { &hw_pulse_port, broken_calls };
     OsTaskHandle t = NULL;
     uint32_t count;
 
