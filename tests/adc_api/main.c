@@ -50,21 +50,25 @@ static int load(Bin* b)
 }
 
 /* Channel 6: a potentiometer at mid travel. Channel 9: a battery divider whose port reports too much. */
-static int adc_read(void* context, uint32_t channel, uint32_t* out_raw)
+static int64_t adc_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    *out_raw = channel == 6U ? 2048U : 5000U;
-    return 0;
+    (void)self, (void)method;
+    uint32_t channel = args[0];
+    uint32_t answer = 0;
+    answer = channel == 6U ? 2048U : 5000U;
+    return (int32_t)answer;
 }
 
 /* Only the battery has a calibration curve in this port. */
-static int adc_read_mv(void* context, uint32_t channel, uint32_t* out_mv)
+static int64_t adc_read_mv(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t channel = args[0];
+    uint32_t answer = 0;
     if (channel != 9U)
         return -WM_EUNSUPPORTED;
-    *out_mv = 3987U;
-    return 0;
+    answer = 3987U;
+    return (int32_t)answer;
 }
 
 static int32_t run(Bin* b, const char* entry)
@@ -90,9 +94,12 @@ static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
 int main(void)
 {
     Bin b = {0};
-    HwAdcPort plain = { &hw_adc_port, NULL, adc_read, NULL };
-    HwAdcPort calibrated = { &hw_adc_port, NULL, adc_read, adc_read_mv };
-    HwAdcPort broken = { &hw_adc_port, NULL, NULL, NULL };
+    static const WmMethodCall plain_calls[] = {adc_read, NULL};
+    WmObject plain = {&hw_adc_port, plain_calls};
+    static const WmMethodCall calibrated_calls[] = {adc_read, adc_read_mv};
+    WmObject calibrated = {&hw_adc_port, calibrated_calls};
+    static const WmMethodCall broken_calls[] = {NULL, NULL};
+    WmObject broken = {&hw_adc_port, broken_calls};
     HwAdcInfo pot = { 12U, 3300U };
     HwAdcInfo battery = { 10U, 6600U };
     HwAdcInfo bad = { 0U, 3300U };

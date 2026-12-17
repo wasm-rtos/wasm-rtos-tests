@@ -57,29 +57,32 @@ static int load(Bin* b)
 static uint32_t g_pin_flags[8];
 static uint8_t g_pin_level[8];
 
-static int fake_configure(void* context, uint32_t pin, uint32_t flags)
+static int64_t fake_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0], flags = args[1];
     g_pin_flags[pin] = flags;
     if (flags & HW_GPIO_OUTPUT)
         g_pin_level[pin] = (flags & HW_GPIO_INIT_HIGH) ? 1U : 0U;
     else
         g_pin_level[pin] = 1U; /* the pull-up */
-    return 0;
+    return 0U;
 }
 
-static int fake_write(void* context, uint32_t pin, uint8_t level)
+static int64_t fake_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint8_t level = (uint8_t)args[1];
     g_pin_level[pin] = level;
-    return 0;
+    return 0U;
 }
 
-static int fake_read(void* context, uint32_t pin, uint8_t* out_level)
+static int64_t fake_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    *out_level = g_pin_level[pin];
-    return 0;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    return g_pin_level[pin];
 }
 
 /*
@@ -174,7 +177,8 @@ int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
     Bin b = {0};
-    HwGpioPort gpio = { &hw_gpio_port, NULL, fake_configure, fake_write, fake_read };
+    static const WmMethodCall gpio_calls[] = {fake_configure, fake_write, fake_read};
+    WmObject gpio = {&hw_gpio_port, gpio_calls};
     HwSpiPort port = { &hw_spi_port, NULL, fake_transaction };
     OsTaskHandle flash = NULL;
     uint32_t i;

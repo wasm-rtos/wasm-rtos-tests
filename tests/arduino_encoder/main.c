@@ -56,38 +56,54 @@ static int32_t g_count;
 static uint32_t g_mode = 0xFFFFFFFFU;
 static uint8_t g_running;
 
-static int fake_start(void* context, uint32_t unit, uint32_t mode, uint32_t filter_ns, uint32_t* out_filter_ns)
+/* A port's i64 answer: a count's 32 bits, or an error below 0. */
+static int64_t answer64(int32_t value, int error)
 {
-    (void)context;
+    return error && value < 0 ? (int64_t)value : (int64_t)(uint32_t)value;
+}
+
+static int64_t fake_start(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    uint32_t unit = args[0];
+    uint32_t mode = args[1];
+    uint32_t filter_ns = args[2];
+    uint32_t answer = 0;
     (void)unit;
     g_mode = mode;
     g_running = 1U;
     g_count = 0;
-    *out_filter_ns = filter_ns;
-    return 0;
+    answer = filter_ns;
+    return (int32_t)answer;
 }
 
-static int fake_read(void* context, uint32_t unit, int32_t* out_count)
+static int64_t fake_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t unit = args[0];
+    int32_t answer = 0;
     (void)unit;
-    *out_count = g_count;
-    return 0;
+    answer = g_count;
+    return answer64(answer, 0);
 }
 
-static int fake_write(void* context, uint32_t unit, int32_t count)
+static int64_t fake_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t unit = args[0];
+    int32_t count = (int32_t)args[1];
     (void)unit;
     g_count = count;
     return 0;
 }
 
-static void fake_stop(void* context, uint32_t unit)
+static int64_t fake_stop(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t unit = args[0];
     (void)unit;
     g_running = 0U;
+    return 0;
 }
 
 static char g_output[1024];
@@ -114,7 +130,8 @@ int main(void)
         "position 0\r\nposition 4\r\nposition 8\r\n100\r\nposition 104\r\nposition 108\r\nreset 108\r\n0\r\n";
     static const HwCounterInfo encoder = { HW_COUNTER_QUADRATURE, 0U };
     Bin b = {0};
-    HwCounterPort port = { &hw_counter_port, NULL, fake_start, fake_read, fake_write, NULL, fake_stop };
+    static const WmMethodCall port_calls[] = {fake_start, fake_read, fake_write, NULL, fake_stop};
+    WmObject port = {&hw_counter_port, port_calls};
     OsOutputPort output = { &os_output_port, NULL, capture };
     OsTaskHandle t = NULL;
     uint32_t i;

@@ -60,37 +60,41 @@ typedef struct FakePin
 
 static FakePin g_pins[8];
 
-static int fake_configure(void* context, uint32_t pin, uint32_t flags)
+static int64_t fake_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0], flags = args[1];
     if (pin >= 8U)
         return -WM_EINVAL;
     g_pins[pin].flags = flags;
     g_pins[pin].configures++;
     if (flags & HW_GPIO_OUTPUT)
         g_pins[pin].level = (flags & HW_GPIO_INIT_HIGH) ? 1U : 0U;
-    return 0;
+    return 0U;
 }
 
-static int fake_write(void* context, uint32_t pin, uint8_t level)
+static int64_t fake_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint8_t level = (uint8_t)args[1];
     if (pin >= 8U)
         return -WM_EINVAL;
     g_pins[pin].level = level;
-    return 0;
+    return 0U;
 }
 
-static int fake_read(void* context, uint32_t pin, uint8_t* out_level)
+static int64_t fake_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
     if (pin >= 8U)
         return -WM_EINVAL;
-    *out_level = (g_pins[pin].flags & HW_GPIO_OUTPUT) ? g_pins[pin].level : g_pins[pin].input;
-    return 0;
+    return (g_pins[pin].flags & HW_GPIO_OUTPUT) ? g_pins[pin].level : g_pins[pin].input;
 }
 
-static const HwGpioPort g_port = { &hw_gpio_port, NULL, fake_configure, fake_write, fake_read };
+static const WmMethodCall g_port_calls[] = {fake_configure, fake_write, fake_read};
+static const WmObject g_port = {&hw_gpio_port, g_port_calls};
 
 static OsTaskHandle create(Bin* b, const char* entry)
 {

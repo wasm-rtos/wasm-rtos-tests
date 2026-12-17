@@ -62,51 +62,59 @@ static uint32_t g_stops;
 static uint32_t g_writes;
 static uint32_t g_pin25_flags = 0xFFFFFFFFU;
 
-static int gpio_configure(void* context, uint32_t pin, uint32_t flags)
+static int64_t gpio_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0], flags = args[1];
     if (pin == 25U)
         g_pin25_flags = flags;
-    return 0;
+    return 0U;
 }
 
-static int gpio_write(void* context, uint32_t pin, uint8_t level)
+static int64_t gpio_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint8_t level = (uint8_t)args[1];
     (void)pin;
     (void)level;
-    return 0;
+    return 0U;
 }
 
-static int gpio_read(void* context, uint32_t pin, uint8_t* out_level)
+static int64_t gpio_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
     (void)pin;
-    *out_level = 0U;
-    return 0;
+    return 0U;
 }
 
-static int dac_start(void* context, uint32_t channel)
+static int64_t dac_start(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t channel = args[0];
     g_on[channel] = 1U;
     g_starts++;
     return 0;
 }
 
-static int dac_write(void* context, uint32_t channel, uint32_t raw)
+static int64_t dac_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t channel = args[0];
+    uint32_t raw = args[1];
     g_value[channel] = raw;
     g_writes++;
     return 0;
 }
 
-static void dac_stop(void* context, uint32_t channel)
+static int64_t dac_stop(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t channel = args[0];
     g_on[channel] = 0U;
     g_stops++;
+    return 0;
 }
 
 static OsTaskHandle start(Bin* b, const char* entry)
@@ -147,9 +155,12 @@ int main(void)
     static const HwDacInfo chip = { 12U, 2500U };
     static const HwDacInfo bad = { 0U, 3300U };
     Bin b = {0};
-    HwGpioPort gpio = { &hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read };
-    HwDacPort port = { &hw_dac_port, NULL, dac_start, dac_write, dac_stop };
-    HwDacPort empty = { &hw_dac_port, NULL, dac_start, NULL, dac_stop };
+    static const WmMethodCall gpio_calls[] = {gpio_configure, gpio_write, gpio_read};
+    WmObject gpio = {&hw_gpio_port, gpio_calls};
+    static const WmMethodCall port_calls[] = {dac_start, dac_write, dac_stop};
+    WmObject port = {&hw_dac_port, port_calls};
+    static const WmMethodCall empty_calls[] = {dac_start, NULL, dac_stop};
+    WmObject empty = {&hw_dac_port, empty_calls};
     OsTaskHandle t = NULL;
 
     l = fopen("dac_api.log", "w");

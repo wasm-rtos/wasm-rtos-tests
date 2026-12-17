@@ -63,27 +63,30 @@ typedef struct
 static FakePwm g_pwm[8];
 static uint32_t g_gpio_flags[8];
 
-static int gpio_configure(void* context, uint32_t pin, uint32_t flags)
+static int64_t gpio_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0], flags = args[1];
     g_gpio_flags[pin] = flags;
-    return 0;
+    return 0U;
 }
 
-static int gpio_write(void* context, uint32_t pin, uint8_t level)
+static int64_t gpio_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint8_t level = (uint8_t)args[1];
     (void)pin;
     (void)level;
-    return 0;
+    return 0U;
 }
 
-static int gpio_read(void* context, uint32_t pin, uint8_t* out_level)
+static int64_t gpio_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
     (void)pin;
-    *out_level = 0U;
-    return 0;
+    return 0U;
 }
 
 static uint32_t running_count(void)
@@ -95,37 +98,48 @@ static uint32_t running_count(void)
 }
 
 /* Frequencies are multiples of 10 Hz on this hardware. */
-static int pwm_start(void* context, uint32_t pin, uint32_t frequency_hz, uint32_t duty, uint32_t* out_frequency_hz)
+static int64_t pwm_start(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint32_t frequency_hz = args[1];
+    uint32_t duty = args[2];
+    uint32_t answer = 0;
     if (running_count() >= 2U)
         return -WM_ELIMIT;
     g_pwm[pin].running = 1U;
     g_pwm[pin].frequency = frequency_hz / 10U * 10U;
     g_pwm[pin].duty = duty;
-    *out_frequency_hz = g_pwm[pin].frequency;
-    return 0;
+    answer = g_pwm[pin].frequency;
+    return (int32_t)answer;
 }
 
-static int pwm_set_duty(void* context, uint32_t pin, uint32_t duty)
+static int64_t pwm_set_duty(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint32_t duty = args[1];
     g_pwm[pin].duty = duty;
     return 0;
 }
 
-static int pwm_set_frequency(void* context, uint32_t pin, uint32_t frequency_hz, uint32_t* out_frequency_hz)
+static int64_t pwm_set_frequency(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint32_t frequency_hz = args[1];
+    uint32_t answer = 0;
     g_pwm[pin].frequency = frequency_hz / 10U * 10U;
-    *out_frequency_hz = g_pwm[pin].frequency;
-    return 0;
+    answer = g_pwm[pin].frequency;
+    return (int32_t)answer;
 }
 
-static void pwm_stop(void* context, uint32_t pin)
+static int64_t pwm_stop(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
     memset(&g_pwm[pin], 0, sizeof(g_pwm[pin]));
+    return 0;
 }
 
 static OsTaskHandle start(Bin* b, const char* entry)
@@ -162,9 +176,12 @@ int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
     Bin b = {0};
-    HwGpioPort gpio = { &hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read };
-    HwPwmPort pwm = { &hw_pwm_port, NULL, pwm_start, pwm_set_duty, pwm_set_frequency, pwm_stop };
-    HwPwmPort broken = { &hw_pwm_port, NULL, pwm_start, NULL, NULL, pwm_stop };
+    static const WmMethodCall gpio_calls[] = {gpio_configure, gpio_write, gpio_read};
+    WmObject gpio = {&hw_gpio_port, gpio_calls};
+    static const WmMethodCall pwm_calls[] = {pwm_start, pwm_set_duty, pwm_set_frequency, pwm_stop};
+    WmObject pwm = {&hw_pwm_port, pwm_calls};
+    static const WmMethodCall broken_calls[] = {pwm_start, NULL, NULL, pwm_stop};
+    WmObject broken = {&hw_pwm_port, broken_calls};
     OsTaskHandle t = NULL;
 
     l = fopen("pwm_api.log", "w");
