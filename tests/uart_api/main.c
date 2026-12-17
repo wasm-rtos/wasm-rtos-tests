@@ -65,34 +65,31 @@ static char g_sent[64];
 static uint32_t g_sent_length;
 static uint32_t g_closed;
 
-static int uart_configure(void* context, uint32_t uart, uint32_t baud, uint32_t format, uint32_t* out_baud)
+static int64_t uart_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    (void)uart;
-    g_baud = baud;
-    g_format = format;
-    *out_baud = baud;
-    return 0;
+    (void)self, (void)method;
+    g_baud = args[1];
+    g_format = args[2];
+    return args[1];
 }
 
-static int uart_write(void* context, uint32_t uart, const uint8_t* data, uint32_t size, uint32_t* out_written)
+static int64_t uart_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
+    uint32_t size = args[1 + WM_POINTER_CELLS];
     uint32_t room = sizeof(g_fifo) - g_fifo_used;
     uint32_t count = size < room ? size : room;
-    (void)context;
-    (void)uart;
-    memcpy(g_fifo + g_fifo_used, data, count);
+    (void)self, (void)method;
+    memcpy(g_fifo + g_fifo_used, wm_args_pointer(args + 1), count);
     g_fifo_used += count;
-    *out_written = count;
-    return 0;
+    return count;
 }
 
-static void uart_close(void* context, uint32_t uart)
+static int64_t uart_close(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    (void)uart;
+    (void)self, (void)method, (void)args;
     g_closed++;
     g_fifo_used = 0;
+    return 0;
 }
 
 /* The transmit interrupt: the bytes are on the wire, there is room again. */
@@ -135,8 +132,10 @@ int main(void)
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
     static const uint8_t reply[] = "$PMTK001,220,3*30\r\n";
     Bin b = {0};
-    HwUartPort port = { &hw_uart_port, NULL, uart_configure, uart_write, uart_close };
-    HwUartPort broken = { &hw_uart_port, NULL, NULL, uart_write, NULL };
+    static const WmMethodCall port_calls[] = {uart_configure, uart_write, uart_close};
+    static const WmMethodCall broken_calls[] = {NULL, uart_write, NULL};
+    WmObject port = {&hw_uart_port, port_calls};
+    WmObject broken = {&hw_uart_port, broken_calls};
     OsTaskHandle t = NULL;
     uint32_t i;
     uint8_t noise[300];

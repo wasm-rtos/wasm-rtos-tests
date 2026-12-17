@@ -264,25 +264,24 @@ static void pulse_release(void* c, uint32_t pin)
     g_hw.pulse_flags[pin] = 0;
 }
 
-static int uart_configure(void* c, uint32_t uart, uint32_t baud, uint32_t format, uint32_t* out_baud)
+static int64_t uart_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c;
-    g_hw.uart_baud[uart] = baud;
-    g_hw.uart_format[uart] = format;
-    *out_baud = baud;
-    return 0;
+    (void)self, (void)method;
+    g_hw.uart_baud[args[0]] = args[1];
+    g_hw.uart_format[args[0]] = args[2];
+    return args[1];
 }
 
-static int uart_write(void* c, uint32_t uart, const uint8_t* data, uint32_t size, uint32_t* written)
+static int64_t uart_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c, (void)uart;
+    uint32_t size = args[1 + WM_POINTER_CELLS];
+    (void)self, (void)method;
     if (g_tx_count + size <= sizeof(g_tx))
     {
-        memcpy(g_tx + g_tx_count, data, size);
+        memcpy(g_tx + g_tx_count, wm_args_pointer(args + 1), size);
         g_tx_count += size;
     }
-    *written = size;
-    return 0;
+    return size;
 }
 
 static int i2c_transaction(void* c, uint32_t bus, uint32_t address, uint32_t hz, const HwI2cOp* ops, uint32_t count)
@@ -342,7 +341,8 @@ static const WmObject g_adc_port = {&hw_adc_port, g_adc_port_calls};
 static const WmMethodCall g_counter_port_calls[] = {counter_start, counter_read, counter_write, NULL, counter_stop};
 static const WmObject g_counter_port = {&hw_counter_port, g_counter_port_calls};
 static const HwPulsePort g_pulse_port = { &hw_pulse_port, NULL, pulse_configure, pulse_send, NULL, NULL, pulse_finish, pulse_release, 125U };
-static const HwUartPort g_uart_port = { &hw_uart_port, NULL, uart_configure, uart_write, NULL };
+static const WmMethodCall g_uart_calls[] = {uart_configure, uart_write, NULL};
+static const WmObject g_uart_port = {&hw_uart_port, g_uart_calls};
 static const HwI2cPort g_i2c_port = { &hw_i2c_port, NULL, i2c_transaction, NULL };
 static const HwSpiPort g_spi_port = { &hw_spi_port, NULL, spi_transaction, NULL };
 static const HwOneWirePort g_onewire_port = { &hw_onewire_port, NULL, onewire_transaction, NULL, NULL };

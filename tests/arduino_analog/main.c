@@ -144,25 +144,24 @@ static int64_t pwm_stop(const WmObject* self, uint32_t method, const uint32_t* a
 static uint32_t g_uart_format;
 static char g_uart_sent[32];
 
-static int uart_configure(void* context, uint32_t uart, uint32_t baud, uint32_t format, uint32_t* out_baud)
+static int64_t uart_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    (void)uart;
-    g_uart_format = format;
-    *out_baud = baud;
-    return 0;
+    (void)self, (void)method;
+    g_uart_format = args[2];
+    return args[1];
 }
 
 /* The peer answers a whole line at once. */
-static int uart_write(void* context, uint32_t uart, const uint8_t* data, uint32_t size, uint32_t* out_written)
+static int64_t uart_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
     static const uint8_t pong[] = "pong\n";
-    (void)context;
+    const uint8_t* data = (const uint8_t*)wm_args_pointer(args + 1);
+    uint32_t size = args[1 + WM_POINTER_CELLS];
+    (void)self, (void)method;
     strncat(g_uart_sent, (const char*)data, size < 16U ? size : 16U);
-    *out_written = size;
     if (memchr(data, '\n', size) != NULL)
-        hw_uart_receive(uart, pong, sizeof(pong) - 1U);
-    return 0;
+        hw_uart_receive(args[0], pong, sizeof(pong) - 1U);
+    return size;
 }
 
 static char g_output[256];
@@ -190,7 +189,8 @@ int main(void)
     WmObject gpio = {&hw_gpio_port, gpio_calls};
     static const WmMethodCall pwm_calls[] = {pwm_start, pwm_set_duty, pwm_set_frequency, pwm_stop};
     WmObject pwm = {&hw_pwm_port, pwm_calls};
-    HwUartPort uart = { &hw_uart_port, NULL, uart_configure, uart_write, NULL };
+    static const WmMethodCall uart_calls[] = {uart_configure, uart_write, NULL};
+    WmObject uart = {&hw_uart_port, uart_calls};
     OsOutputPort output = { &os_output_port, NULL, capture };
     OsTaskHandle t = NULL;
     uint32_t i;
