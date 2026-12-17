@@ -158,23 +158,30 @@ static void trace(void* context, const HwBusTrace* record)
 /* A page store in host memory, so programs can be swapped out. */
 static uint8_t g_slots[256][4096];
 
-static int store_write(void* context, uint32_t slot, const void* frame)
+static int64_t store_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    uint32_t slot = args[0];
+    const void* frame = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     if (slot >= 256U)
         return -WM_ENOMEM;
     memcpy(g_slots[slot], frame, 4096U);
     return 0;
 }
 
-static int store_read(void* context, uint32_t slot, void* frame)
+static int64_t store_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    uint32_t slot = args[0];
+    void* frame = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     if (slot >= 256U)
         return -WM_ENOMEM;
     memcpy(frame, g_slots[slot], 4096U);
     return 0;
 }
+
+static const WmMethodCall store_calls[] = {store_write, store_read, NULL, NULL, NULL, NULL};
+static const WmObject store_io = {&os_page_io, store_calls};
 
 static OsTaskHandle start(Bin* b, const char* entry)
 {
@@ -212,7 +219,7 @@ int main(void)
     WmObject gpio = {&hw_gpio_port, gpio_calls};
     HwSpiPort spi = { &hw_spi_port, NULL, spi_transaction, spi_finish };
     HwI2cPort i2c = { &hw_i2c_port, NULL, i2c_transaction, i2c_finish };
-    OsPageStore store = { &os_page_store, 0U, NULL, 256U, 64U, store_write, store_read, NULL, NULL, NULL };
+    OsPageStore store = { &os_page_store, 0U, &store_io, 256U, 64U, NULL };
     OsTaskHandle flash = NULL;
     OsTaskHandle spin = NULL;
     OsTaskHandle second = NULL;

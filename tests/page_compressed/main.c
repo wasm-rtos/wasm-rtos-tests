@@ -31,8 +31,19 @@ typedef struct
     uint32_t writes;
 } Mem;
 
-static int mem_write(void* context, uint32_t slot, const void* frame)
+/* A store's slots as an object (kind os_page_io), with the context its functions read. */
+typedef struct StoreIo
 {
+    WmObject io;
+    void* context;
+} StoreIo;
+
+static int64_t mem_write(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    void* context = ((const StoreIo*)self)->context;
+    uint32_t slot = args[0];
+    const void* frame = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     Mem* m = (Mem*)context;
     if (slot >= m->slots)
         return -WM_EIO;
@@ -41,13 +52,30 @@ static int mem_write(void* context, uint32_t slot, const void* frame)
     return 0;
 }
 
-static int mem_read(void* context, uint32_t slot, void* frame)
+static int64_t mem_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
+    void* context = ((const StoreIo*)self)->context;
+    uint32_t slot = args[0];
+    void* frame = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     Mem* m = (Mem*)context;
     if (slot >= m->slots)
         return -WM_EIO;
     memcpy(frame, m->frames[slot], FRAME);
     return 0;
+}
+
+static const WmMethodCall slow_calls[] = {mem_write, mem_read, NULL, NULL, NULL, NULL};
+static StoreIo slow_io = {{&os_page_io, slow_calls}, NULL};
+
+/* A method of a store's slots called as the kernel calls it. */
+static int io_call(const OsPageStore* store, uint32_t method, uint32_t slot, const void* frame)
+{
+    uint32_t args[WM_POINTER_CELLS + 2U];
+    args[0] = slot;
+    wm_args_set_pointer(args + 1, frame);
+    args[WM_POINTER_CELLS + 1U] = FRAME;
+    return (int)wm_object_call(store->io, method, args);
 }
 
 static uint8_t* g_bytes;
@@ -127,12 +155,12 @@ int main(void)
     want = expected();
     slow.frames = calloc(256U, FRAME);
     slow.slots = 256U;
+    slow_io.context = &slow;
     memset(&slow_store, 0, sizeof(slow_store));
-    slow_store.context = &slow;
+    slow_store.part = &os_page_store;
+    slow_store.io = &slow_io.io;
     slow_store.slots = 256U;
     slow_store.ram_frames = 8U;
-    slow_store.write = mem_write;
-    slow_store.read = mem_read;
 
     {
         /* Through the store itself: frames from one word repeated to random words, back byte for byte. */
@@ -151,12 +179,12 @@ int main(void)
                     word = reuse == 9u ? 0xDEADBEEFu : seed ^ (seed >> (k % 7u * 4u));
                 memcpy(frame + i * 4u, &word, 4u);
             }
-            int status = packed_store.write(packed_store.context, k, frame);
+            int status = io_call(&packed_store, OS_PAGE_WRITE, k, frame);
             if (status == 0)
             {
                 ++fits;
                 memset(back, 0x55, sizeof(back));
-                if (packed_store.read(packed_store.context, k, back) != 0 || memcmp(back, frame, FRAME) != 0)
+                if (io_call(&packed_store, OS_PAGE_READ, k, back) != 0 || memcmp(back, frame, FRAME) != 0)
                     ++wrong;
             }
             else if (status == -WM_ETOOLONG)
@@ -164,7 +192,7 @@ int main(void)
             else
                 ++wrong;
             if (k % 3u == 0u)
-                packed_store.drop(packed_store.context, k);
+                (void)io_call(&packed_store, OS_PAGE_DROP, k, NULL);
         }
         printf("%u fit, %u refused\n", fits, refused);
         ok(wrong == 0u, "every frame that fits reads back as it was");

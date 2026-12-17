@@ -31,9 +31,11 @@ static void ok(int c, const char* s)
 static uint8_t (*g_frames)[FRAME];
 static uint32_t g_writes;
 
-static int mem_write(void* context, uint32_t slot, const void* frame)
+static int64_t mem_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    uint32_t slot = args[0];
+    const void* frame = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     if (slot >= SLOTS)
         return -WM_EIO;
     memcpy(g_frames[slot], frame, FRAME);
@@ -41,14 +43,19 @@ static int mem_write(void* context, uint32_t slot, const void* frame)
     return 0;
 }
 
-static int mem_read(void* context, uint32_t slot, void* frame)
+static int64_t mem_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    uint32_t slot = args[0];
+    void* frame = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     if (slot >= SLOTS)
         return -WM_EIO;
     memcpy(frame, g_frames[slot], FRAME);
     return 0;
 }
+
+static const WmMethodCall store_calls[] = {mem_write, mem_read, NULL, NULL, NULL, NULL};
+static const WmObject store_io = {&os_page_io, store_calls};
 
 static uint8_t* g_bytes;
 static uint32_t g_size;
@@ -111,10 +118,10 @@ static uint32_t scenario(uint32_t ram_frames, uint32_t quiet_ms, uint32_t* out_a
     OsTaskHandle sleeper, waker;
     uint32_t before, during;
     memset(&store, 0, sizeof(store));
+    store.part = &os_page_store;
+    store.io = &store_io;
     store.slots = SLOTS;
     store.ram_frames = ram_frames;
-    store.write = mem_write;
-    store.read = mem_read;
     memset(g_frames, 0, (size_t)SLOTS * FRAME);
     os_init(g_parts, WM_COUNT(g_parts));
     os_page_store_set(&store);

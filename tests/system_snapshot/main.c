@@ -97,23 +97,30 @@ static uint32_t tar_add(uint8_t* image, uint32_t offset, const char* name, char 
 #define SLOTS 512U
 static uint8_t g_slots[SLOTS][4096];
 
-static int store_write(void* context, uint32_t slot, const void* frame)
+static int64_t store_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    uint32_t slot = args[0];
+    const void* frame = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     if (slot >= SLOTS)
         return -WM_EIO;
     memcpy(g_slots[slot], frame, 4096U);
     return 0;
 }
 
-static int store_read(void* context, uint32_t slot, void* frame)
+static int64_t store_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    uint32_t slot = args[0];
+    void* frame = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     if (slot >= SLOTS)
         return -WM_EIO;
     memcpy(frame, g_slots[slot], 4096U);
     return 0;
 }
+
+static const WmMethodCall store_calls[] = {store_write, store_read, NULL, NULL, NULL, NULL};
+static const WmObject store_io = {&os_page_io, store_calls};
 
 /* A stream in host memory, standing in for flash or an SD card. */
 typedef struct
@@ -168,7 +175,7 @@ static int find(void* context, const char* name, const uint8_t** out_bytes, uint
 /* What the host does at every start: the kernel, its page store, its file system. */
 static void boot(const uint8_t* tar, uint32_t tar_size)
 {
-    static const OsPageStore store = { &os_page_store, 0U, NULL, SLOTS, 256U, store_write, store_read, NULL, NULL, NULL, NULL };
+    static const OsPageStore store = { &os_page_store, 0U, &store_io, SLOTS, 256U, NULL };
     os_init(g_parts, WM_COUNT(g_parts));
     os_processes_add();
     wm_part_attach(&os_wasi.part);

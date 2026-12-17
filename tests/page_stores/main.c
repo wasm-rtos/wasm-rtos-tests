@@ -70,8 +70,19 @@ typedef struct
     uint32_t reads;
 } Mem;
 
-static int mem_write(void* context, uint32_t slot, const void* frame)
+/* A store's slots as an object (kind os_page_io), with the context its functions read. */
+typedef struct StoreIo
 {
+    WmObject io;
+    void* context;
+} StoreIo;
+
+static int64_t mem_write(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    void* context = ((const StoreIo*)self)->context;
+    uint32_t slot = args[0];
+    const void* frame = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     Mem* m = (Mem*)context;
     if (slot >= m->slots)
         return -WM_EIO;
@@ -83,8 +94,12 @@ static int mem_write(void* context, uint32_t slot, const void* frame)
 /* A store whose reads fail from now on, as a card that went bad. */
 static Mem* g_failing;
 
-static int mem_read(void* context, uint32_t slot, void* frame)
+static int64_t mem_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
+    void* context = ((const StoreIo*)self)->context;
+    uint32_t slot = args[0];
+    void* frame = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     Mem* m = (Mem*)context;
     if (slot >= m->slots || m == g_failing)
         return -WM_EIO;
@@ -93,22 +108,25 @@ static int mem_read(void* context, uint32_t slot, void* frame)
     return 0;
 }
 
+static const WmMethodCall mem_calls[] = {mem_write, mem_read, NULL, NULL, NULL, NULL};
 static Mem g_a, g_b, g_c, g_d;
+static StoreIo g_io_a, g_io_b, g_io_c, g_io_d;
 static OsPageStore g_store_a, g_store_b, g_store_c, g_store_d;
 
-static void make(Mem* m, OsPageStore* s, uint32_t slots, uint32_t ram_frames)
+static void make(Mem* m, StoreIo* io, OsPageStore* s, uint32_t slots, uint32_t ram_frames)
 {
     free(m->frames);
     memset(m, 0, sizeof(*m));
     m->frames = calloc(slots, FRAME);
     m->slots = slots;
+    io->io.part = &os_page_io;
+    io->io.calls = mem_calls;
+    io->context = m;
     memset(s, 0, sizeof(*s));
     s->part = &os_page_store;
-    s->context = m;
+    s->io = &io->io;
     s->slots = slots;
     s->ram_frames = ram_frames;
-    s->write = mem_write;
-    s->read = mem_read;
 }
 
 static uint32_t used(const OsPageStore* s)
@@ -231,8 +249,8 @@ int main(void)
 
     /* 1. Priorities: B above A takes the frames; A first after a change; a full store spills. */
     os_init(g_parts, WM_COUNT(g_parts));
-    make(&g_a, &g_store_a, 256U, 8U);
-    make(&g_b, &g_store_b, 30U, 0U);
+    make(&g_a, &g_io_a, &g_store_a, 256U, 8U);
+    make(&g_b, &g_io_b, &g_store_b, 30U, 0U);
     ok(os_page_store_set(&g_store_a) == 0, "set store A, with 8 frames of RAM");
     ok(os_page_store_add(&g_store_b, 5U) == 0, "add store B at priority 5");
     {
@@ -260,8 +278,8 @@ int main(void)
     os_shutdown();
 
     /* 2. Equal priorities take turns; the stores listed as parts, the first giving the RAM. */
-    make(&g_a, &g_store_a, 256U, 8U);
-    make(&g_b, &g_store_b, 256U, 0U);
+    make(&g_a, &g_io_a, &g_store_a, 256U, 8U);
+    make(&g_b, &g_io_b, &g_store_b, 256U, 0U);
     {
         static const WmPartList base = {&wm_part_list, g_parts, WM_COUNT(g_parts)};
         static const WmPart* const listed[] = {&base.part, &g_store_a.part, &g_store_b.part};
@@ -280,10 +298,10 @@ int main(void)
 
     /* 3. Removing: refused without room, nothing moved; with room every frame and the swapped state move. */
     os_init(g_parts, WM_COUNT(g_parts));
-    make(&g_a, &g_store_a, 40U, 8U);
-    make(&g_b, &g_store_b, 256U, 0U);
-    make(&g_c, &g_store_c, 20U, 0U);
-    make(&g_d, &g_store_d, 256U, 0U);
+    make(&g_a, &g_io_a, &g_store_a, 40U, 8U);
+    make(&g_b, &g_io_b, &g_store_b, 256U, 0U);
+    make(&g_c, &g_io_c, &g_store_c, 20U, 0U);
+    make(&g_d, &g_io_d, &g_store_d, 256U, 0U);
     os_page_store_set(&g_store_a);
     os_page_store_add(&g_store_b, 5U);
     os_page_store_add(&g_store_c, 1U);
@@ -312,9 +330,9 @@ int main(void)
 
     /* 4. A lost store ends the programs with frames on it, and only them. */
     os_init(g_parts, WM_COUNT(g_parts));
-    make(&g_a, &g_store_a, 256U, 8U);
-    make(&g_b, &g_store_b, 256U, 0U); /* L: lost */
-    make(&g_c, &g_store_c, 256U, 0U); /* K: kept */
+    make(&g_a, &g_io_a, &g_store_a, 256U, 8U);
+    make(&g_b, &g_io_b, &g_store_b, 256U, 0U); /* L: lost */
+    make(&g_c, &g_io_c, &g_store_c, 256U, 0U); /* K: kept */
     os_page_store_set(&g_store_a);
     os_page_store_add(&g_store_b, 9U);
     {
@@ -340,8 +358,8 @@ int main(void)
 
     /* 5. A saved system with two stores comes back on two fresh stores. */
     os_init(g_parts, WM_COUNT(g_parts));
-    make(&g_a, &g_store_a, 256U, 8U);
-    make(&g_b, &g_store_b, 256U, 0U);
+    make(&g_a, &g_io_a, &g_store_a, 256U, 8U);
+    make(&g_b, &g_io_b, &g_store_b, 256U, 0U);
     os_page_store_set(&g_store_a);
     os_page_store_add(&g_store_b, 5U);
     {
@@ -352,8 +370,8 @@ int main(void)
         ok(used(&g_store_b) > 0U && os_system_save(stream_write, &s) == 0, "save, frames on two stores");
         os_shutdown();
         os_init(g_parts, WM_COUNT(g_parts));
-        make(&g_a, &g_store_a, 256U, 8U);
-        make(&g_b, &g_store_b, 256U, 0U);
+        make(&g_a, &g_io_a, &g_store_a, 256U, 8U);
+        make(&g_b, &g_io_b, &g_store_b, 256U, 0U);
         os_page_store_set(&g_store_a);
         os_page_store_add(&g_store_b, 5U);
         ok(os_system_restore(stream_read, &s, find, NULL, 0U) == 0, "restore on fresh stores");
@@ -368,7 +386,7 @@ int main(void)
 
     /* 6. A read that fails ends the program that needed the frame, and says so. */
     os_init(g_parts, WM_COUNT(g_parts));
-    make(&g_a, &g_store_a, 256U, 8U);
+    make(&g_a, &g_io_a, &g_store_a, 256U, 8U);
     os_page_store_set(&g_store_a);
     {
         OsTaskHandle t = start("bad read");
