@@ -51,28 +51,31 @@ static int load(Bin* b)
     return 1;
 }
 
-static int gpio_configure(void* context, uint32_t pin, uint32_t flags)
+static int64_t gpio_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0], flags = args[1];
     (void)pin;
     (void)flags;
-    return 0;
+    return 0U;
 }
 
-static int gpio_write(void* context, uint32_t pin, uint8_t level)
+static int64_t gpio_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint8_t level = (uint8_t)args[1];
     (void)pin;
     (void)level;
-    return 0;
+    return 0U;
 }
 
-static int gpio_read(void* context, uint32_t pin, uint8_t* out_level)
+static int64_t gpio_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
     (void)pin;
-    *out_level = 0U;
-    return 0;
+    return 0U;
 }
 
 /* A remote-control peripheral that keeps every train it sends, in order. */
@@ -177,7 +180,8 @@ int main(void)
     static const uint8_t filled[9] = { 0x00, 0x33, 0x00, 0x04, 0x02, 0x06, 0x04, 0x02, 0x06 };
     static const uint8_t rgbw[8] = { 0x01, 0x02, 0x03, 0x04, 0x00, 0x00, 0x00, 0xFF };
     Bin b = {0};
-    HwGpioPort gpio = { &hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read };
+    static const WmMethodCall gpio_calls[] = {gpio_configure, gpio_write, gpio_read};
+    WmObject gpio = {&hw_gpio_port, gpio_calls};
     HwPulsePort rmt = { &hw_pulse_port, NULL, rmt_configure, rmt_send, rmt_send_bits, NULL, rmt_finish, rmt_release, 25U };
     OsOutputPort output = { &os_output_port, NULL, capture };
     OsTaskHandle t = NULL;

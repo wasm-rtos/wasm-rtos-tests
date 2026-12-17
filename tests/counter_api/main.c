@@ -65,49 +65,68 @@ static int32_t g_low[3] = { INT32_MIN, INT32_MIN, INT32_MIN };
 static int32_t g_high[3] = { INT32_MAX, INT32_MAX, INT32_MAX };
 static uint32_t g_watches;
 
-static int fake_start(void* context, uint32_t unit, uint32_t mode, uint32_t filter_ns, uint32_t* out_filter_ns)
+/* A port's i64 answer: a count's 32 bits, or an error below 0. */
+static int64_t answer64(int32_t value, int error)
 {
-    (void)context;
+    return error && value < 0 ? (int64_t)value : (int64_t)(uint32_t)value;
+}
+
+static int64_t fake_start(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    uint32_t unit = args[0];
+    uint32_t mode = args[1];
+    uint32_t filter_ns = args[2];
+    uint32_t answer = 0;
     if (unit > 2U)
         return -WM_EINVAL;
     g_mode[unit] = mode;
     g_running[unit] = 1U;
     g_count[unit] = 0;
     /* The filter counts in 12.5 ns steps up to 100 of them, like a 80 MHz clock. */
-    *out_filter_ns = filter_ns == 0U ? 0U : ((filter_ns * 2U + 24U) / 25U * 25U + 1U) / 2U;
-    if (*out_filter_ns > 1250U)
-        *out_filter_ns = 1250U;
-    return 0;
+    answer = filter_ns == 0U ? 0U : ((filter_ns * 2U + 24U) / 25U * 25U + 1U) / 2U;
+    if (answer > 1250U)
+        answer = 1250U;
+    return (int32_t)answer;
 }
 
-static int fake_read(void* context, uint32_t unit, int32_t* out_count)
+static int64_t fake_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    *out_count = g_count[unit];
-    return 0;
+    (void)self, (void)method;
+    uint32_t unit = args[0];
+    int32_t answer = 0;
+    answer = g_count[unit];
+    return answer64(answer, 0);
 }
 
-static int fake_write(void* context, uint32_t unit, int32_t count)
+static int64_t fake_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t unit = args[0];
+    int32_t count = (int32_t)args[1];
     g_count[unit] = count;
     return 0;
 }
 
-static int fake_watch(void* context, uint32_t unit, int32_t low, int32_t high)
+static int64_t fake_watch(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t unit = args[0];
+    int32_t low = (int32_t)args[1];
+    int32_t high = (int32_t)args[2];
     g_low[unit] = low;
     g_high[unit] = high;
     g_watches++;
     return 0;
 }
 
-static void fake_stop(void* context, uint32_t unit)
+static int64_t fake_stop(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t unit = args[0];
     g_running[unit] = 0U;
     g_stops++;
+    return 0;
 }
 
 /* The hardware moves: an interrupt when the count leaves the watched window. */
@@ -155,9 +174,12 @@ int main(void)
     static const HwCounterInfo pulses = { HW_COUNTER_PULSE, 1000000U };
     static const HwCounterInfo bad = { 3U, 0U };
     Bin b = {0};
-    HwCounterPort port = { &hw_counter_port, NULL, fake_start, fake_read, fake_write, fake_watch, fake_stop };
-    HwCounterPort polled = { &hw_counter_port, NULL, fake_start, fake_read, fake_write, NULL, fake_stop };
-    HwCounterPort empty = { &hw_counter_port, NULL, fake_start, fake_read, NULL, NULL, fake_stop };
+    static const WmMethodCall port_calls[] = {fake_start, fake_read, fake_write, fake_watch, fake_stop};
+    WmObject port = {&hw_counter_port, port_calls};
+    static const WmMethodCall polled_calls[] = {fake_start, fake_read, fake_write, NULL, fake_stop};
+    WmObject polled = {&hw_counter_port, polled_calls};
+    static const WmMethodCall empty_calls[] = {fake_start, fake_read, NULL, NULL, fake_stop};
+    WmObject empty = {&hw_counter_port, empty_calls};
     OsTaskHandle t = NULL;
     uint32_t started;
     uint32_t i;

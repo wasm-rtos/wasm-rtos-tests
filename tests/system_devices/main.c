@@ -92,115 +92,152 @@ static uint32_t g_tx_count;
 /* The PWM port refuses to start after the sleep, when the test says so. */
 static int g_pwm_broken;
 
-static int gpio_configure(void* c, uint32_t pin, uint32_t flags)
+/* A port's i64 answer: a count's 32 bits, or an error below 0. */
+static int64_t answer64(int32_t value, int error)
 {
-    (void)c;
+    return error && value < 0 ? (int64_t)value : (int64_t)(uint32_t)value;
+}
+
+static int64_t gpio_configure(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    uint32_t pin = args[0], flags = args[1];
     g_hw.gpio_flags[pin] = flags;
     g_hw.gpio_level[pin] = (flags & HW_GPIO_INIT_HIGH) != 0U;
-    return 0;
+    return 0U;
 }
 
-static int gpio_write(void* c, uint32_t pin, uint8_t level)
+static int64_t gpio_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint8_t level = (uint8_t)args[1];
     g_hw.gpio_level[pin] = level;
-    return 0;
+    return 0U;
 }
 
-static int gpio_read(void* c, uint32_t pin, uint8_t* level)
+static int64_t gpio_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c;
-    *level = g_hw.gpio_level[pin];
-    return 0;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    return g_hw.gpio_level[pin];
 }
 
-static int pwm_start(void* c, uint32_t pin, uint32_t hz, uint32_t duty, uint32_t* out_hz)
+static int64_t pwm_start(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint32_t hz = args[1];
+    uint32_t duty = args[2];
+    uint32_t answer = 0;
     if (g_pwm_broken)
         return -WM_EIO;
     g_hw.pwm_frequency[pin] = hz;
     g_hw.pwm_duty[pin] = duty;
     g_hw.pwm_on[pin] = 1;
-    *out_hz = hz;
-    return 0;
+    answer = hz;
+    return (int32_t)answer;
 }
 
-static int pwm_duty(void* c, uint32_t pin, uint32_t duty)
+static int64_t pwm_duty(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint32_t duty = args[1];
     g_hw.pwm_duty[pin] = duty;
     return 0;
 }
 
-static int pwm_frequency(void* c, uint32_t pin, uint32_t hz, uint32_t* out_hz)
+static int64_t pwm_frequency(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint32_t hz = args[1];
+    uint32_t answer = 0;
     g_hw.pwm_frequency[pin] = hz;
-    *out_hz = hz;
+    answer = hz;
+    return (int32_t)answer;
+}
+
+static int64_t pwm_stop(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    g_hw.pwm_on[pin] = 0;
     return 0;
 }
 
-static void pwm_stop(void* c, uint32_t pin)
+static int64_t dac_start(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c;
-    g_hw.pwm_on[pin] = 0;
-}
-
-static int dac_start(void* c, uint32_t channel)
-{
-    (void)c;
+    (void)self, (void)method;
+    uint32_t channel = args[0];
     g_hw.dac_on[channel] = 1;
     return 0;
 }
 
-static int dac_write(void* c, uint32_t channel, uint32_t raw)
+static int64_t dac_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c;
+    (void)self, (void)method;
+    uint32_t channel = args[0];
+    uint32_t raw = args[1];
     g_hw.dac[channel] = raw;
     return 0;
 }
 
-static void dac_stop(void* c, uint32_t channel)
+static int64_t dac_stop(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c;
+    (void)self, (void)method;
+    uint32_t channel = args[0];
     g_hw.dac_on[channel] = 0;
-}
-
-static int adc_read(void* c, uint32_t channel, uint32_t* raw)
-{
-    (void)c;
-    *raw = 1000U + channel * 10U + os_get_tick_ms() % 7U;
     return 0;
 }
 
-static int counter_start(void* c, uint32_t unit, uint32_t mode, uint32_t filter_ns, uint32_t* out_filter_ns)
+static int64_t adc_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c;
+    (void)self, (void)method;
+    uint32_t channel = args[0];
+    uint32_t answer = 0;
+    answer = 1000U + channel * 10U + os_get_tick_ms() % 7U;
+    return (int32_t)answer;
+}
+
+static int64_t counter_start(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    uint32_t unit = args[0];
+    uint32_t mode = args[1];
+    uint32_t filter_ns = args[2];
+    uint32_t answer = 0;
     g_hw.counter_mode[unit] = mode;
     g_hw.count[unit] = 0;
-    *out_filter_ns = filter_ns;
-    return 0;
+    answer = filter_ns;
+    return (int32_t)answer;
 }
 
-static int counter_read(void* c, uint32_t unit, int32_t* count)
+static int64_t counter_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c;
-    *count = g_hw.count[unit];
-    return 0;
+    (void)self, (void)method;
+    uint32_t unit = args[0];
+    int32_t answer = 0;
+    answer = g_hw.count[unit];
+    return answer64(answer, 0);
 }
 
-static int counter_write(void* c, uint32_t unit, int32_t count)
+static int64_t counter_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c;
+    (void)self, (void)method;
+    uint32_t unit = args[0];
+    int32_t count = (int32_t)args[1];
     g_hw.count[unit] = count;
     return 0;
 }
 
-static void counter_stop(void* c, uint32_t unit)
+static int64_t counter_stop(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)c;
+    (void)self, (void)method;
+    uint32_t unit = args[0];
     g_hw.counter_mode[unit] = 0;
+    return 0;
 }
 
 static int pulse_configure(void* c, uint32_t pin, uint32_t flags)
@@ -294,11 +331,16 @@ static int display_brightness(void* c, uint32_t display, uint8_t level)
     return 0;
 }
 
-static const HwGpioPort g_gpio_port = { &hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read };
-static const HwPwmPort g_pwm_port = { &hw_pwm_port, NULL, pwm_start, pwm_duty, pwm_frequency, pwm_stop };
-static const HwDacPort g_dac_port = { &hw_dac_port, NULL, dac_start, dac_write, dac_stop };
-static const HwAdcPort g_adc_port = { &hw_adc_port, NULL, adc_read, NULL };
-static const HwCounterPort g_counter_port = { &hw_counter_port, NULL, counter_start, counter_read, counter_write, NULL, counter_stop };
+static const WmMethodCall g_gpio_port_calls[] = {gpio_configure, gpio_write, gpio_read};
+static const WmObject g_gpio_port = {&hw_gpio_port, g_gpio_port_calls};
+static const WmMethodCall g_pwm_port_calls[] = {pwm_start, pwm_duty, pwm_frequency, pwm_stop};
+static const WmObject g_pwm_port = {&hw_pwm_port, g_pwm_port_calls};
+static const WmMethodCall g_dac_port_calls[] = {dac_start, dac_write, dac_stop};
+static const WmObject g_dac_port = {&hw_dac_port, g_dac_port_calls};
+static const WmMethodCall g_adc_port_calls[] = {adc_read, NULL};
+static const WmObject g_adc_port = {&hw_adc_port, g_adc_port_calls};
+static const WmMethodCall g_counter_port_calls[] = {counter_start, counter_read, counter_write, NULL, counter_stop};
+static const WmObject g_counter_port = {&hw_counter_port, g_counter_port_calls};
 static const HwPulsePort g_pulse_port = { &hw_pulse_port, NULL, pulse_configure, pulse_send, NULL, NULL, pulse_finish, pulse_release, 125U };
 static const HwUartPort g_uart_port = { &hw_uart_port, NULL, uart_configure, uart_write, NULL };
 static const HwI2cPort g_i2c_port = { &hw_i2c_port, NULL, i2c_transaction, NULL };

@@ -64,55 +64,63 @@ static void note(const char* text)
     }
 }
 
-static int gpio_configure(void* context, uint32_t pin, uint32_t flags)
+static int64_t gpio_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
+    (void)self, (void)method;
+    uint32_t pin = args[0], flags = args[1];
     char text[32];
-    (void)context;
     snprintf(text, sizeof(text), "gpio%u:%s ", (unsigned)pin, (flags & HW_GPIO_OUTPUT) ? "out" : "in");
     note(text);
-    return 0;
+    return 0U;
 }
 
-static int gpio_write(void* context, uint32_t pin, uint8_t level)
+static int64_t gpio_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint8_t level = (uint8_t)args[1];
     char text[32];
-    (void)context;
     snprintf(text, sizeof(text), "set%u=%u ", (unsigned)pin, (unsigned)level);
     note(text);
-    return 0;
+    return 0U;
 }
 
-static int gpio_read(void* context, uint32_t pin, uint8_t* out_level)
+static int64_t gpio_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
     (void)pin;
-    *out_level = 0U;
-    return 0;
+    return 0U;
 }
 
-static int dac_start(void* context, uint32_t channel)
+static int64_t dac_start(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t channel = args[0];
     (void)channel;
     note("on ");
     return 0;
 }
 
-static int dac_write(void* context, uint32_t channel, uint32_t raw)
+static int64_t dac_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
+    (void)self, (void)method;
+    uint32_t channel = args[0];
+    uint32_t raw = args[1];
     char text[32];
-    (void)context;
     (void)channel;
     snprintf(text, sizeof(text), "dac=%u ", (unsigned)raw);
     note(text);
     return 0;
 }
 
-static void dac_stop(void* context, uint32_t channel)
+static int64_t dac_stop(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t channel = args[0];
     (void)channel;
     note("off ");
+    return 0;
 }
 
 
@@ -124,8 +132,10 @@ int main(void)
         "gpio25:in on dac=0 dac=128 dac=255 off gpio25:in gpio25:out set25=1 gpio25:in gpio25:in on dac=0 dac=64 off gpio25:in ";
     static const HwDacInfo own = { 8U, 3300U };
     Bin b = {0};
-    HwGpioPort gpio = { &hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read };
-    HwDacPort port = { &hw_dac_port, NULL, dac_start, dac_write, dac_stop };
+    static const WmMethodCall gpio_calls[] = {gpio_configure, gpio_write, gpio_read};
+    WmObject gpio = {&hw_gpio_port, gpio_calls};
+    static const WmMethodCall port_calls[] = {dac_start, dac_write, dac_stop};
+    WmObject port = {&hw_dac_port, port_calls};
     OsTaskHandle t = NULL;
     uint32_t i;
 

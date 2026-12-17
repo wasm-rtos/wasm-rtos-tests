@@ -55,26 +55,29 @@ static int load(Bin* b)
 static uint32_t g_pin_flags[8];
 static uint8_t g_pin_level[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
 
-static int gpio_configure(void* context, uint32_t pin, uint32_t flags)
+static int64_t gpio_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0], flags = args[1];
     g_pin_flags[pin] = flags;
     g_pin_level[pin] = (flags & HW_GPIO_OUTPUT) && !(flags & HW_GPIO_INIT_HIGH) ? 0U : 1U;
-    return 0;
+    return 0U;
 }
 
-static int gpio_write(void* context, uint32_t pin, uint8_t level)
+static int64_t gpio_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint8_t level = (uint8_t)args[1];
     g_pin_level[pin] = level;
-    return 0;
+    return 0U;
 }
 
-static int gpio_read(void* context, uint32_t pin, uint8_t* out_level)
+static int64_t gpio_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    *out_level = g_pin_level[pin];
-    return 0;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    return g_pin_level[pin];
 }
 
 /*
@@ -205,7 +208,8 @@ static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
 int main(void)
 {
     Bin b = {0};
-    HwGpioPort gpio = { &hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read };
+    static const WmMethodCall gpio_calls[] = {gpio_configure, gpio_write, gpio_read};
+    WmObject gpio = {&hw_gpio_port, gpio_calls};
     HwSpiPort spi = { &hw_spi_port, NULL, spi_transaction, spi_finish };
     HwI2cPort i2c = { &hw_i2c_port, NULL, i2c_transaction, i2c_finish };
     OsPageStore store = { &os_page_store, 0U, NULL, 256U, 64U, store_write, store_read, NULL, NULL, NULL };

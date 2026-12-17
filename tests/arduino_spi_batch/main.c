@@ -30,25 +30,28 @@ static uint32_t g_transactions, g_bytes[8], g_dc[8], g_first[8];
 static char g_output[256];
 static size_t g_output_length;
 
-static int gpio_configure(void* context, uint32_t pin, uint32_t flags)
+static int64_t gpio_configure(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0], flags = args[1];
     g_level[pin] = (flags & HW_GPIO_INIT_HIGH) ? 1U : 0U;
-    return 0;
+    return 0U;
 }
 
-static int gpio_write(void* context, uint32_t pin, uint8_t level)
+static int64_t gpio_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    uint8_t level = (uint8_t)args[1];
     g_level[pin] = level;
-    return 0;
+    return 0U;
 }
 
-static int gpio_read(void* context, uint32_t pin, uint8_t* out_level)
+static int64_t gpio_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
-    *out_level = g_level[pin];
-    return 0;
+    (void)self, (void)method;
+    uint32_t pin = args[0];
+    return g_level[pin];
 }
 
 static int spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
@@ -106,7 +109,8 @@ static uint8_t* load(const char* path, uint32_t* size)
 static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
-    HwGpioPort gpio = {&hw_gpio_port, NULL, gpio_configure, gpio_write, gpio_read};
+    static const WmMethodCall gpio_calls[] = {gpio_configure, gpio_write, gpio_read};
+    WmObject gpio = {&hw_gpio_port, gpio_calls};
     HwSpiPort spi = {&hw_spi_port, NULL, spi_transaction};
     OsOutputPort output = {&os_output_port, NULL, capture};
     OsTaskHandle task = NULL;
