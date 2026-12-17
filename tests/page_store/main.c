@@ -65,9 +65,11 @@ static int load(Bin* b)
     return 1;
 }
 
-static int store_write(void* context, uint32_t slot, const void* frame)
+static int64_t store_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    uint32_t slot = args[0];
+    const void* frame = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     if (slot >= SLOTS)
         return -WM_EINVAL;
     memcpy(g_slots[slot], frame, 4096U);
@@ -91,9 +93,11 @@ static struct
 } g_read;
 static uint32_t g_background_reads;
 
-static int store_read_start(void* context, uint32_t slot, void* frame)
+static int64_t store_read_start(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    uint32_t slot = args[0];
+    void* frame = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     if (g_read.on || slot >= SLOTS)
         return -WM_EBUSY;
     g_read.on = 1;
@@ -121,9 +125,11 @@ static struct
 static uint32_t g_pending_count;
 static uint32_t g_background_writes;
 
-static int store_write_start(void* context, uint32_t slot, const void* frame)
+static int64_t store_write_start(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    uint32_t slot = args[0];
+    const void* frame = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     if (g_pending_count == 8U || slot >= SLOTS)
         return -WM_EBUSY;
     g_pending[g_pending_count].slot = slot;
@@ -145,10 +151,11 @@ static uint32_t store_end_write(uint32_t i)
     return slot;
 }
 
-static int store_finish(void* context, uint32_t slot)
+static int64_t store_finish(const WmObject* self, uint32_t method, const uint32_t* args)
 {
+    uint32_t slot = args[0];
+    (void)self, (void)method;
     uint32_t i;
-    (void)context;
     for (i = 0U; i < g_pending_count; ++i)
         if (g_pending[i].slot == slot)
         {
@@ -183,17 +190,26 @@ static void store_tick(void)
 /* Reads that fail, as from a card that went away. */
 static int g_reads_fail;
 
-static int store_read(void* context, uint32_t slot, void* frame)
+static int64_t store_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
+    uint32_t slot = args[0];
+    void* frame = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     if (g_reads_fail)
         return -WM_EIO;
-    (void)context;
     if (slot >= SLOTS)
         return -WM_EINVAL;
     memcpy(frame, g_slots[slot], 4096U);
     g_reads++;
     return 0;
 }
+
+static const WmMethodCall store_calls[] = {store_write, store_read, NULL, NULL, NULL, NULL};
+static const WmObject store_io = {&os_page_io, store_calls};
+static const WmMethodCall background_calls[] = {store_write, store_read, store_read_start, store_finish, NULL, NULL};
+static const WmObject background_io = {&os_page_io, background_calls};
+static const WmMethodCall both_calls[] = {store_write, store_read, store_read_start, store_finish, store_write_start, NULL};
+static const WmObject both_io = {&os_page_io, both_calls};
 
 /* What app_main_big returns for pages. */
 static uint32_t expected_sum(uint32_t pages)
@@ -241,7 +257,7 @@ static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &
 int main(void)
 {
     Bin b = {0};
-    OsPageStore store = {&os_page_store, 0U, NULL, SLOTS, RAM_FRAMES, store_write, store_read};
+    OsPageStore store = {&os_page_store, 0U, &store_io, SLOTS, RAM_FRAMES};
     OsPageStats stats;
     OsTaskMemoryUsage usage;
     OsTaskHandle t = NULL;
@@ -328,7 +344,7 @@ int main(void)
 
     /* The same store reading in the background: a program waits for its frames, the others run. */
     {
-        OsPageStore background = {&os_page_store, 0U, NULL, SLOTS, RAM_FRAMES, store_write, store_read, store_read_start, store_finish};
+        OsPageStore background = {&os_page_store, 0U, &background_io, SLOTS, RAM_FRAMES};
         uint32_t spin_runs_while_waiting = 0U;
         int predecoded = 0;
         uint32_t i;
@@ -381,8 +397,7 @@ int main(void)
 
     /* A store that also writes in the background: dirty frames leave RAM when their writes end. */
     {
-        OsPageStore both = {&os_page_store, 0U, NULL, SLOTS, RAM_FRAMES, store_write, store_read, store_read_start, store_finish,
-                            store_write_start};
+        OsPageStore both = {&os_page_store, 0U, &both_io, SLOTS, RAM_FRAMES};
         uint32_t most = 0U;
         uint32_t i;
         g_background_writes = 0U;

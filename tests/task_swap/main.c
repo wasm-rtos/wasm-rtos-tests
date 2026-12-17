@@ -57,23 +57,30 @@ static uint8_t g_slots[SLOTS][4096];
 static int g_fail_write;
 static int g_fail_read;
 
-static int store_write(void* context, uint32_t slot, const void* frame)
+static int64_t store_write(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    uint32_t slot = args[0];
+    const void* frame = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     if (g_fail_write || slot >= SLOTS)
         return -WM_EIO;
     memcpy(g_slots[slot], frame, 4096U);
     return 0;
 }
 
-static int store_read(void* context, uint32_t slot, void* frame)
+static int64_t store_read(const WmObject* self, uint32_t method, const uint32_t* args)
 {
-    (void)context;
+    uint32_t slot = args[0];
+    void* frame = wm_args_pointer(args + 1);
+    (void)self, (void)method;
     if (g_fail_read || slot >= SLOTS)
         return -WM_EIO;
     memcpy(frame, g_slots[slot], 4096U);
     return 0;
 }
+
+static const WmMethodCall store_calls[] = {store_write, store_read, NULL, NULL, NULL, NULL};
+static const WmObject store_io = {&os_page_io, store_calls};
 
 /* The engine's heap, counted, with a limit the test sets: what a board short of RAM gives. */
 static size_t g_heap_used;
@@ -150,7 +157,7 @@ static const WmPart* const g_parts[] = {&g_heap.part, &wm_fast, &wm_paging, &os_
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
-    static const OsPageStore store = { &os_page_store, 0U, NULL, SLOTS, 64U, store_write, store_read, NULL, NULL, NULL };
+    static const OsPageStore store = { &os_page_store, 0U, &store_io, SLOTS, 64U, NULL };
     Bin b = {0};
     OsTaskHandle t = NULL;
     OsTaskMemoryUsage before;
