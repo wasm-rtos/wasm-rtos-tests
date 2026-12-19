@@ -251,7 +251,7 @@ static void end_conversions(uint8_t powered)
     }
 }
 
-static int ow_transaction(void* context, uint32_t bus, const HwOneWireOp* ops, uint32_t count)
+static int ow_transaction_port(void* context, uint32_t bus, const HwOneWireOp* ops, uint32_t count)
 {
     uint8_t powered = 0U;
     uint32_t i;
@@ -294,7 +294,14 @@ static int ow_transaction(void* context, uint32_t bus, const HwOneWireOp* ops, u
     return 0;
 }
 
-static int ow_triplet(void* context, uint32_t bus, uint8_t direction, uint8_t* out_bits)
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t ow_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    return ow_transaction_port(NULL, args[0], (const HwOneWireOp*)wm_args_pointer(args + 2), args[1]);
+}
+
+static int ow_triplet_port(void* context, uint32_t bus, uint8_t direction, uint8_t* out_bits)
 {
     uint8_t id;
     uint8_t complement;
@@ -312,6 +319,15 @@ static int ow_triplet(void* context, uint32_t bus, uint8_t direction, uint8_t* o
     slot(direction);
     *out_bits = (uint8_t)(id | (complement << 1) | (direction << 2));
     return 0;
+}
+
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t ow_triplet(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    uint8_t bits = 0U;
+    int status = ow_triplet_port(NULL, args[0], (uint8_t)args[1], &bits);
+    return status < 0 ? status : bits;
 }
 
 static char g_output[2048];
@@ -340,7 +356,8 @@ int main(void)
         "2802000000000070 -10.1250\r\n2801000000000029 21.5000\r\n2803000000000047 30.0625\r\n"
         "converted after 0 polls\r\nBB3D\r\n";
     Bin b = {0};
-    HwOneWirePort port = { &hw_onewire_port, NULL, ow_transaction, ow_triplet, NULL };
+    static const WmMethodCall port_calls[] = {ow_transaction, ow_triplet, NULL};
+    WmObject port = {&hw_onewire_port, port_calls};
     OsOutputPort output = { &os_output_port, NULL, capture };
     OsTaskHandle t = NULL;
     uint32_t i;

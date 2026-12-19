@@ -54,7 +54,7 @@ static int64_t gpio_read(const WmObject* self, uint32_t method, const uint32_t* 
     return g_level[pin];
 }
 
-static int spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
+static int spi_transaction_port(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
                                 const HwSpiOp* ops, uint32_t count)
 {
     (void)context, (void)bus, (void)mode, (void)frequency_hz;
@@ -72,6 +72,13 @@ static int spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t 
     }
     ++g_transactions;
     return 0;
+}
+
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t spi_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    return spi_transaction_port(NULL, args[0], args[1], args[2], (const HwSpiOp*)wm_args_pointer(args + 4), args[3]);
 }
 
 static void capture(void* context, uint32_t task_id, uint32_t fd, const void* data, uint32_t size)
@@ -111,7 +118,8 @@ int main(void)
 {
     static const WmMethodCall gpio_calls[] = {gpio_configure, gpio_write, gpio_read};
     WmObject gpio = {&hw_gpio_port, gpio_calls};
-    HwSpiPort spi = {&hw_spi_port, NULL, spi_transaction};
+    static const WmMethodCall spi_calls[] = {spi_transaction, NULL};
+    WmObject spi = {&hw_spi_port, spi_calls};
     OsOutputPort output = {&os_output_port, NULL, capture};
     OsTaskHandle task = NULL;
     uint32_t size = 0U;

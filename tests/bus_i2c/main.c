@@ -62,7 +62,7 @@ static uint32_t g_display_length;
 static uint32_t g_frequency;
 static char g_shape[64];
 
-static int fake_transaction(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
+static int fake_transaction_port(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
                                  const HwI2cOp* ops, uint32_t count)
 {
     uint32_t index;
@@ -99,6 +99,13 @@ static int fake_transaction(void* context, uint32_t bus, uint32_t address, uint3
         }
     }
     return 0;
+}
+
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t fake_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    return fake_transaction_port(NULL, args[0], args[1], args[2], (const HwI2cOp*)wm_args_pointer(args + 4), args[3]);
 }
 
 static uint32_t g_traces;
@@ -143,8 +150,10 @@ int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
     Bin b = {0};
-    HwI2cPort port = { &hw_i2c_port, NULL, fake_transaction };
-    HwI2cPort empty = { &hw_i2c_port, NULL, NULL };
+    static const WmMethodCall port_calls[] = {fake_transaction, NULL};
+    WmObject port = {&hw_i2c_port, port_calls};
+    static const WmMethodCall empty_calls[] = {NULL, NULL};
+    WmObject empty = {&hw_i2c_port, empty_calls};
     OsTaskHandle sensor = NULL;
     OsTaskHandle display = NULL;
     uint32_t i;
