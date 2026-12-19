@@ -28,7 +28,7 @@ PASS with no room to come back it waits, swapped out, and does not end
 PASS and takes no slices while it waits
 PASS the host saying it gave RAM up wakes it
 PASS still short, it tries and waits again
-PASS a task deleted gives its RAM up and wakes it
+PASS tasks deleted give their RAM up and wake it
 PASS it comes back and finds its memory intact
 PASS short at any step of coming back, it never ends and comes back once there is room
 PASS short at any step beside a task left alone, it never ends and comes back, the other leaving RAM for it
