@@ -121,6 +121,7 @@ int main(void)
 {
     Bin program = {0}, slots = {0};
     WmRuntime* runtime = NULL;
+    WmStore* own = NULL;
     WmModule* module = NULL;
     WmInstance* instance = NULL;
     WmWasmObject io;
@@ -137,7 +138,7 @@ int main(void)
 
     /* The store's module, before any task: its own runtime, its memory never paged (it holds the slots). */
     ok((runtime = wm_runtime_new(NULL, 1024U, 16U)) != NULL && !wm_module_load(&module, NULL, slots.d, slots.n) &&
-           !wm_instance_new(&instance, NULL, module, runtime, NULL, NULL),
+           (own = wm_store_new(NULL)) != NULL && !wm_instance_new(&instance, own, module, runtime, NULL, NULL),
        "instantiate the store module");
     ok(!wm_object_wasm(&io, &os_page_io, instance, runtime) && io.calls[OS_PAGE_WRITE] && io.calls[OS_PAGE_READ] &&
            !io.calls[OS_PAGE_READ_START] && !io.calls[OS_PAGE_DROP],
@@ -169,6 +170,8 @@ int main(void)
     os_shutdown();
     wm_object_wasm_free(&io);
     wm_instance_free(instance);
+    /* The store's memory goes with the store it was made in. */
+    wm_store_free(own);
     wm_module_free(module);
     wm_runtime_free(runtime);
     free(program.d);
