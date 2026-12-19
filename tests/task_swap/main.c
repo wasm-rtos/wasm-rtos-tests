@@ -253,6 +253,7 @@ int main(void)
         OsQueueHandle queue = NULL;
         OsTaskHandle receiver = NULL;
         OsTaskHandle other = NULL;
+        OsTaskHandle second = NULL;
         size_t in_ram = 0U;
         size_t needs = 0U;
         uint32_t i = 0U;
@@ -279,10 +280,18 @@ int main(void)
             os_schedule();
         ok(os_task_get_state(t) == OS_TASK_WAITING && os_task_is_swapped(t), "still short, it tries and waits again");
         g_heap_limit = SIZE_MAX;
+        /*
+         * Coming back takes more than the task holds once back (its state is
+         * read too): two copies of it, run to their wait, are room enough.
+         */
         other = create(&b, "app_main_sleeper");
+        second = create(&b, "app_main_sleeper");
+        run_until_waiting(other);
+        run_until_waiting(second);
         g_heap_limit = g_heap_used;
+        os_task_delete(second);
         os_task_delete(other);
-        ok(os_task_get_state(t) == OS_TASK_READY, "a task deleted gives its RAM up and wakes it");
+        ok(os_task_get_state(t) == OS_TASK_READY, "tasks deleted give their RAM up and wake it");
         ok(run_to_result(t) == 1, "it comes back and finds its memory intact");
         os_task_delete(t);
         g_heap_limit = SIZE_MAX;
