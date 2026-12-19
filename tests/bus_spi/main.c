@@ -95,7 +95,7 @@ static uint32_t g_frequency;
 static uint32_t g_delays;
 static uint8_t g_selected_both;
 
-static int fake_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
+static int fake_transaction_port(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
                                  const HwSpiOp* ops, uint32_t count)
 {
     static const uint8_t jedec[3] = { 0xEF, 0x40, 0x18 };
@@ -133,6 +133,13 @@ static int fake_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t
         }
     }
     return 0;
+}
+
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t fake_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    return fake_transaction_port(NULL, args[0], args[1], args[2], (const HwSpiOp*)wm_args_pointer(args + 4), args[3]);
 }
 
 static uint32_t g_traces;
@@ -179,7 +186,8 @@ int main(void)
     Bin b = {0};
     static const WmMethodCall gpio_calls[] = {fake_configure, fake_write, fake_read};
     WmObject gpio = {&hw_gpio_port, gpio_calls};
-    HwSpiPort port = { &hw_spi_port, NULL, fake_transaction };
+    static const WmMethodCall port_calls[] = {fake_transaction, NULL};
+    WmObject port = {&hw_spi_port, port_calls};
     OsTaskHandle flash = NULL;
     uint32_t i;
 

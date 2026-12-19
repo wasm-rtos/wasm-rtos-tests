@@ -262,7 +262,7 @@ static void end_conversions(uint8_t powered)
 
 static char g_shape[96];
 
-static int ow_transaction(void* context, uint32_t bus, const HwOneWireOp* ops, uint32_t count)
+static int ow_transaction_port(void* context, uint32_t bus, const HwOneWireOp* ops, uint32_t count)
 {
     uint8_t powered = 0U;
     uint8_t background = 0U;
@@ -323,7 +323,14 @@ static int ow_transaction(void* context, uint32_t bus, const HwOneWireOp* ops, u
     return 0;
 }
 
-static int ow_triplet(void* context, uint32_t bus, uint8_t direction, uint8_t* out_bits)
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t ow_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    return ow_transaction_port(NULL, args[0], (const HwOneWireOp*)wm_args_pointer(args + 2), args[1]);
+}
+
+static int ow_triplet_port(void* context, uint32_t bus, uint8_t direction, uint8_t* out_bits)
 {
     uint8_t id;
     uint8_t complement;
@@ -344,7 +351,16 @@ static int ow_triplet(void* context, uint32_t bus, uint8_t direction, uint8_t* o
     return 0;
 }
 
-static void ow_finish(void* context, uint32_t bus)
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t ow_triplet(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    uint8_t bits = 0U;
+    int status = ow_triplet_port(NULL, args[0], (uint8_t)args[1], &bits);
+    return status < 0 ? status : bits;
+}
+
+static void ow_finish_port(void* context, uint32_t bus)
 {
     (void)context;
     g_finishes++;
@@ -353,6 +369,14 @@ static void ow_finish(void* context, uint32_t bus)
         g_pending = 0U;
         hw_bus_complete(HW_BUS_ONEWIRE, bus, 0);
     }
+}
+
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t ow_finish(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    ow_finish_port(NULL, args[0]);
+    return 0;
 }
 
 static uint32_t g_traces;
@@ -422,9 +446,12 @@ int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
     Bin b = {0};
-    HwOneWirePort port = { &hw_onewire_port, NULL, ow_transaction, ow_triplet, ow_finish };
-    HwOneWirePort bits_only = { &hw_onewire_port, NULL, ow_transaction, NULL, ow_finish };
-    HwOneWirePort empty = { &hw_onewire_port, NULL, NULL, NULL, NULL };
+    static const WmMethodCall port_calls[] = {ow_transaction, ow_triplet, ow_finish};
+    WmObject port = {&hw_onewire_port, port_calls};
+    static const WmMethodCall bits_only_calls[] = {ow_transaction, NULL, ow_finish};
+    WmObject bits_only = {&hw_onewire_port, bits_only_calls};
+    static const WmMethodCall empty_calls[] = {NULL, NULL, NULL};
+    WmObject empty = {&hw_onewire_port, empty_calls};
     OsTaskHandle t = NULL;
     OsTaskHandle other = NULL;
     uint32_t slots;

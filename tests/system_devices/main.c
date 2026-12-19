@@ -287,7 +287,7 @@ static int64_t uart_write(const WmObject* self, uint32_t method, const uint32_t*
     return size;
 }
 
-static int i2c_transaction(void* c, uint32_t bus, uint32_t address, uint32_t hz, const HwI2cOp* ops, uint32_t count)
+static int i2c_transaction_port(void* c, uint32_t bus, uint32_t address, uint32_t hz, const HwI2cOp* ops, uint32_t count)
 {
     uint8_t reg = 0;
     uint32_t i;
@@ -302,7 +302,14 @@ static int i2c_transaction(void* c, uint32_t bus, uint32_t address, uint32_t hz,
     return 0;
 }
 
-static int spi_transaction(void* c, uint32_t bus, uint32_t mode, uint32_t hz, const HwSpiOp* ops, uint32_t count)
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t i2c_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    return i2c_transaction_port(NULL, args[0], args[1], args[2], (const HwI2cOp*)wm_args_pointer(args + 4), args[3]);
+}
+
+static int spi_transaction_port(void* c, uint32_t bus, uint32_t mode, uint32_t hz, const HwSpiOp* ops, uint32_t count)
 {
     uint32_t i;
     uint32_t k;
@@ -313,10 +320,24 @@ static int spi_transaction(void* c, uint32_t bus, uint32_t mode, uint32_t hz, co
     return 0;
 }
 
-static int onewire_transaction(void* c, uint32_t bus, const HwOneWireOp* ops, uint32_t count)
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t spi_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    return spi_transaction_port(NULL, args[0], args[1], args[2], (const HwSpiOp*)wm_args_pointer(args + 4), args[3]);
+}
+
+static int onewire_transaction_port(void* c, uint32_t bus, const HwOneWireOp* ops, uint32_t count)
 {
     (void)c, (void)bus, (void)ops, (void)count;
     return 0;
+}
+
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t onewire_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    return onewire_transaction_port(NULL, args[0], (const HwOneWireOp*)wm_args_pointer(args + 2), args[1]);
 }
 
 static int64_t display_write(const WmObject* self, uint32_t method, const uint32_t* args)
@@ -347,9 +368,12 @@ static const WmMethodCall g_pulse_calls[] = {pulse_configure, pulse_done, NULL, 
 static const WmObject g_pulse_port = {&hw_pulse_port, g_pulse_calls};
 static const WmMethodCall g_uart_calls[] = {uart_configure, uart_write, NULL};
 static const WmObject g_uart_port = {&hw_uart_port, g_uart_calls};
-static const HwI2cPort g_i2c_port = { &hw_i2c_port, NULL, i2c_transaction, NULL };
-static const HwSpiPort g_spi_port = { &hw_spi_port, NULL, spi_transaction, NULL };
-static const HwOneWirePort g_onewire_port = { &hw_onewire_port, NULL, onewire_transaction, NULL, NULL };
+static const WmMethodCall g_i2c_port_calls[] = {i2c_transaction, NULL};
+static const WmObject g_i2c_port = {&hw_i2c_port, g_i2c_port_calls};
+static const WmMethodCall g_spi_port_calls[] = {spi_transaction, NULL};
+static const WmObject g_spi_port = {&hw_spi_port, g_spi_port_calls};
+static const WmMethodCall g_onewire_port_calls[] = {onewire_transaction, NULL, NULL};
+static const WmObject g_onewire_port = {&hw_onewire_port, g_onewire_port_calls};
 static const WmMethodCall g_display_calls[] = {display_write, NULL, NULL, display_brightness};
 static const WmObject g_display_port = {&hw_display_port, g_display_calls};
 
