@@ -96,7 +96,7 @@ static int64_t gpio_read(const WmObject* self, uint32_t method, const uint32_t* 
     return g_level[pin];
 }
 
-static int i2c_transaction(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
+static int i2c_transaction_port(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
                                 const HwI2cOp* ops, uint32_t count)
 {
     (void)context;
@@ -116,7 +116,14 @@ static int i2c_transaction(void* context, uint32_t bus, uint32_t address, uint32
     return -WM_EBUS;
 }
 
-static int spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t i2c_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    return i2c_transaction_port(NULL, args[0], args[1], args[2], (const HwI2cOp*)wm_args_pointer(args + 4), args[3]);
+}
+
+static int spi_transaction_port(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
                                 const HwSpiOp* ops, uint32_t count)
 {
     uint32_t index;
@@ -130,6 +137,13 @@ static int spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t 
             if (ops[index].read)
                 ops[index].read[byte] = (uint8_t)~(ops[index].write ? ops[index].write[byte] : 0U);
     return 0;
+}
+
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t spi_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    return spi_transaction_port(NULL, args[0], args[1], args[2], (const HwSpiOp*)wm_args_pointer(args + 4), args[3]);
 }
 
 static void capture(void* context, uint32_t task_id, uint32_t fd, const void* data, uint32_t size)
@@ -156,8 +170,10 @@ int main(void)
     Bin b = {0};
     static const WmMethodCall gpio_calls[] = {gpio_configure, gpio_write, gpio_read};
     WmObject gpio = {&hw_gpio_port, gpio_calls};
-    HwI2cPort i2c = { &hw_i2c_port, NULL, i2c_transaction };
-    HwSpiPort spi = { &hw_spi_port, NULL, spi_transaction };
+    static const WmMethodCall i2c_calls[] = {i2c_transaction, NULL};
+    WmObject i2c = {&hw_i2c_port, i2c_calls};
+    static const WmMethodCall spi_calls[] = {spi_transaction, NULL};
+    WmObject spi = {&hw_spi_port, spi_calls};
     OsOutputPort output = { &os_output_port, NULL, capture };
     OsTaskHandle t = NULL;
     uint8_t pressed = 0;

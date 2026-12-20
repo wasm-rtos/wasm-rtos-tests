@@ -102,7 +102,7 @@ static void spi_complete(int status)
     hw_bus_complete(HW_BUS_SPI, 0U, status);
 }
 
-static int spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
+static int spi_transaction_port(void* context, uint32_t bus, uint32_t mode, uint32_t frequency_hz,
                                 const HwSpiOp* ops, uint32_t count)
 {
     (void)context;
@@ -115,8 +115,15 @@ static int spi_transaction(void* context, uint32_t bus, uint32_t mode, uint32_t 
     return -WM_EINPROGRESS;
 }
 
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t spi_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    return spi_transaction_port(NULL, args[0], args[1], args[2], (const HwSpiOp*)wm_args_pointer(args + 4), args[3]);
+}
+
 /* Waits for the transfer: here it ends at once. */
-static void spi_finish(void* context, uint32_t bus)
+static void spi_finish_port(void* context, uint32_t bus)
 {
     (void)context;
     (void)bus;
@@ -125,9 +132,17 @@ static void spi_finish(void* context, uint32_t bus)
         spi_complete(0);
 }
 
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t spi_finish(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    spi_finish_port(NULL, args[0]);
+    return 0;
+}
+
 static const HwI2cOp* g_i2c_ops;
 
-static int i2c_transaction(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
+static int i2c_transaction_port(void* context, uint32_t bus, uint32_t address, uint32_t frequency_hz,
                                 const HwI2cOp* ops, uint32_t count)
 {
     (void)context;
@@ -139,10 +154,25 @@ static int i2c_transaction(void* context, uint32_t bus, uint32_t address, uint32
     return -WM_EINPROGRESS;
 }
 
-static void i2c_finish(void* context, uint32_t bus)
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t i2c_transaction(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    return i2c_transaction_port(NULL, args[0], args[1], args[2], (const HwI2cOp*)wm_args_pointer(args + 4), args[3]);
+}
+
+static void i2c_finish_port(void* context, uint32_t bus)
 {
     (void)context;
     (void)bus;
+}
+
+/* The port's method (an object, wasm-rtos-hw): the function above. */
+static int64_t i2c_finish(const WmObject* self, uint32_t method, const uint32_t* args)
+{
+    (void)self, (void)method;
+    i2c_finish_port(NULL, args[0]);
+    return 0;
 }
 
 static uint32_t g_traces;
@@ -217,8 +247,10 @@ int main(void)
     Bin b = {0};
     static const WmMethodCall gpio_calls[] = {gpio_configure, gpio_write, gpio_read};
     WmObject gpio = {&hw_gpio_port, gpio_calls};
-    HwSpiPort spi = { &hw_spi_port, NULL, spi_transaction, spi_finish };
-    HwI2cPort i2c = { &hw_i2c_port, NULL, i2c_transaction, i2c_finish };
+    static const WmMethodCall spi_calls[] = {spi_transaction, spi_finish};
+    WmObject spi = {&hw_spi_port, spi_calls};
+    static const WmMethodCall i2c_calls[] = {i2c_transaction, i2c_finish};
+    WmObject i2c = {&hw_i2c_port, i2c_calls};
     OsPageStore store = { &os_page_store, 0U, &store_io, 256U, 64U, NULL };
     OsTaskHandle flash = NULL;
     OsTaskHandle spin = NULL;
