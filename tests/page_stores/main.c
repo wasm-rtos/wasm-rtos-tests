@@ -236,7 +236,7 @@ static int32_t expected(void)
     return (int32_t)(sum & 0x7fffffff);
 }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
                                          &os_error_texts.part};
 
 int main(void)

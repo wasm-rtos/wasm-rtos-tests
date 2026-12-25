@@ -5,7 +5,7 @@
 #include <string.h>
 #include "os_kernel.h" /* white-box: what the kernel's parts attach */
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects};
 
 /*
  * Frames written ahead (docs/decisions.md 13 of the kernel): a task that

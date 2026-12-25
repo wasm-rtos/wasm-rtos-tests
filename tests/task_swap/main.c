@@ -152,11 +152,10 @@ static OsTaskMemoryUsage usage_of(OsTaskHandle t)
 
 /* The counting heap first: an allocator comes before anything is made. */
 static const WmAllocatorPart g_heap = {&wm_allocator, heap};
-static const WmPart* const g_parts[] = {&g_heap.part, &wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
+static const WmPart* const g_parts[] = {&g_heap.part, &LOOP, &wm_paging, &os_all_objects, &os_wasi.part};
 
 int main(void)
 {
-    /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */
     static const OsPageStore store = { &os_page_store, 0U, &store_io, SLOTS, 64U, NULL };
     Bin b = {0};
     OsTaskHandle t = NULL;
@@ -411,16 +410,15 @@ int main(void)
     }
 
     /*
-     * No heap for its code at its very first call: it waits there, woken by RAM given up, and runs whole (vm
-     * decision 26). Run in place (a build with UBSan) it needs no heap for code: it just runs.
+     * No heap for its stack to grow in the middle of its calls: it waits there, woken by RAM given up, and goes on
+     * with the call that found no room (vm decision 26).
      */
     {
         OsTaskHandle other = NULL;
         uint32_t i = 0U;
         int waited = 0;
         int woke = 0;
-        wm_code_cache_trim(0U);
-        t = create(&b, "app_main_sleeper");
+        t = create(&b, "app_main_deep");
         g_heap_limit = g_heap_used;
         for (i = 0U; i < 10U; i++)
             os_schedule();
@@ -429,18 +427,15 @@ int main(void)
         other = create(&b, "app_main_sleeper");
         os_task_delete(other);
         woke = os_task_get_state(t) == OS_TASK_READY;
-        run_until_waiting(t);
-        os_tick(100U);
-        ok(run_to_result(t) == 1, "short of heap for its code at its first call, a task runs from its start and ends");
-        ok(wm_code_cache_bytes() == 0U || (waited && woke), "predecoded, it waited for the heap, woken by RAM given up");
+        ok(waited && woke, "short of heap for its stack to grow, a task waits, woken by RAM given up");
+        ok(run_to_result(t) == 60, "and goes on where it stood, no call lost");
         os_task_delete(t);
     }
 
     /*
      * Short of heap beside a task left alone, at every amount from 256 bytes to 12 KiB free: the task never waits
      * for ever. Where it stopped is read with no heap (vm decision 28), and short of heap a running task swaps the
-     * other one out first (decision 19). Once it waited for ever at 256 to 512 and 2816 to 4096 bytes: nothing
-     * could swap out, the swap-out itself needing its function translated again.
+     * other one out first (decision 19).
      */
     {
         uint32_t extra = 0U;
@@ -451,10 +446,8 @@ int main(void)
             OsTaskHandle receiver = NULL;
             OsValue v;
             uint32_t i = 0U;
-            wm_code_cache_trim(0U);
             receiver = create(&b, "app_main_receiver");
             run_until_waiting(receiver);
-            wm_code_cache_trim(0U);
             t = create(&b, "app_main_sleeper");
             g_heap_limit = g_heap_used + extra;
             for (i = 0U; i < 50U && os_task_get_state(t) != OS_TASK_DEAD; i++)

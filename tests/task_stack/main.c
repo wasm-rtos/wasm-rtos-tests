@@ -115,7 +115,7 @@ static OsTaskHandle recursion(Bin* b, uint32_t depth, uint32_t stack_size)
     return t;
 }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
                                          &os_error_texts.part};
 
 int main(void)

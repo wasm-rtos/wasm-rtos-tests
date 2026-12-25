@@ -113,7 +113,7 @@ static uint8_t* load(const char* path, uint32_t* size)
 }
 
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     static const WmMethodCall gpio_calls[] = {gpio_configure, gpio_write, gpio_read};

@@ -51,7 +51,7 @@ static const uint8_t g_module[] = {
     0x0B, 0x09, 0x01, 0x00, 0x41, 0x80, 0x80, 0x04, 0x0B, 0x01, 0x2A,
 };
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects};
 
 int main(void)
 {

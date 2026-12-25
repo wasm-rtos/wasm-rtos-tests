@@ -100,7 +100,7 @@ static OS_HOST_FUNCTION(abort_wait_import)
 static const WmHostImport g_env[] = {{"delay_until", "i(ii)", delay_until_import}, {"abort_wait", "i(i)", abort_wait_import}};
 static const WmHostImports g_env_imports = {&wm_host_imports, "env", g_env, WM_COUNT(g_env), NULL};
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects, &os_wasi.part};
 
 static void register_imports(void)
 {

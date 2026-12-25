@@ -121,7 +121,7 @@ static uint8_t main_image[8192];
 static uint8_t extra_image[4096];
 
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     /* The register loop and paging, as a host adds them (wasm-rtos-vm decisions 29, 30). */

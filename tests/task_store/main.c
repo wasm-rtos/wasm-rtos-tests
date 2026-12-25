@@ -54,7 +54,7 @@ static OsTaskMemoryUsage usage_of(OsTaskHandle task)
 
 static uint32_t interpreter_bytes(OsTaskHandle task) { return usage_of(task).interpreter_bytes; }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects};
 
 int main(void)
 {

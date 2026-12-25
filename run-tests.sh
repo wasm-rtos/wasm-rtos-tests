@@ -41,6 +41,10 @@ if [ -d tests/support ]; then
     exit 1
 fi
 
+# LOOP=place runs the programs in the interpreter's loop in place, where a
+# test's list of parts says &LOOP; the tape without it.
+loop_flags=("-DLOOP=wm_loop_${LOOP:-tape}")
+
 for dir in tests/*; do
     [ -d "$dir" ] || continue
 
@@ -138,7 +142,7 @@ for dir in tests/*; do
         native_flags+=(-DOS_TASK_SLICE_FUEL=997ULL)
     fi
 
-    if ! "$CC_BIN" ${sanitize_flags[@]+"${sanitize_flags[@]}"} -std=c11 -Wall -Wextra -D_GNU_SOURCE -D_POSIX_C_SOURCE=200809L ${native_flags[@]+"${native_flags[@]}"} \
+    if ! "$CC_BIN" ${sanitize_flags[@]+"${sanitize_flags[@]}"} -std=c11 -Wall -Wextra -D_GNU_SOURCE -D_POSIX_C_SOURCE=200809L "${loop_flags[@]}" ${native_flags[@]+"${native_flags[@]}"} \
         -Iwasm-rtos/include -Iwasm-rtos/hw/include -Iwasm-rtos/vm/include -Iwasm-rtos/source -Iwasm-rtos/hw/source \
         "$main" wasm-rtos/source/*.c wasm-rtos/hw/source/*.c wasm-rtos/vm/source/*.c \
         -lm -o "$runner" >>"$build_log" 2>&1; then

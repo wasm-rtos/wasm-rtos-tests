@@ -60,7 +60,7 @@ static OsProfileCall g_calls[16];
 static OsProfileSample g_samples[16];
 
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects, &os_wasi.part};
 int main(void)
 {
     OsProfile profile = {&os_profile, now, 1000U, g_calls, 16U, g_samples, 16U};

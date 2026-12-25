@@ -90,7 +90,7 @@ static void capture_write(void* context, uint32_t task_id, uint32_t fd, const vo
 }
 
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &os_wasi.part};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects, &os_wasi.part};
 /* White-box: the engine's allocator swapped while it runs, to cut the heap up (vm wm_internal.h). */
 void wm_set_allocator(WmAllocator allocator);
 

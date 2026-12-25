@@ -186,6 +186,33 @@ uint32_t app_main_reader(void)
     return hash;
 }
 
+/*
+ * A function of 303 values, as compilers make of large ones: a loop of the
+ * interpreter may lay such a frame out in its own way. It waits for an
+ * answer in a frame above that one, then in that one itself.
+ */
+#define VALUES_10 "i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, "
+#define VALUES_100 VALUES_10 VALUES_10 VALUES_10 VALUES_10 VALUES_10 VALUES_10 VALUES_10 VALUES_10 VALUES_10 VALUES_10
+int32_t take_wide(int32_t semaphore, uint32_t timeout_ms);
+__attribute__((used, noinline)) int32_t take_narrow(int32_t semaphore, uint32_t timeout_ms)
+{
+    return wr_semaphore_take(semaphore, timeout_ms);
+}
+__asm__(".globl take_wide\n.type take_wide,@function\ntake_wide:\n.functype take_wide (i32, i32) -> (i32)\n"
+        ".local " VALUES_100 VALUES_100 VALUES_100 "i32\n"
+        "local.get 0\nlocal.get 1\ncall take_narrow\nlocal.set 299\n"
+        "local.get 299\nlocal.get 0\nlocal.get 1\ncall wr_semaphore_take\ni32.const 31\ni32.mul\ni32.add\n"
+        "end_function\n");
+uint32_t app_main_wide(void)
+{
+    int32_t never = wr_semaphore_open("never", 1, 0);
+    uint32_t hash = 2166136261u;
+    uint32_t i;
+    for (i = 0; i < 12; ++i)
+        hash = mix(mix(hash, (uint32_t)take_wide(never, 3)), now());
+    return hash;
+}
+
 /* Sleeps 100 ms and says how long that took. */
 uint32_t app_main_sleeper(void)
 {

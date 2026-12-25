@@ -7,8 +7,8 @@
 
 /*
  * The kernel over the interpreter's own heap (vm decision 20): with
- * the heap part first in os_init's list, predecoded records come from that heap, and
- * when the task is gone and the code cache trimmed, the heap is whole again.
+ * the heap part first in os_init's list, what the loop makes of the program's code,
+ * its stack and its memory come from that heap, and when the task is gone the heap is whole again.
  * With the kernel's allocations from the same heap (as a port gives it),
  * everything comes back in one piece.
  */
@@ -57,16 +57,16 @@ static int load(Binary* binary)
 }
 
 static const WmHeapPart g_heap_part = {&wm_heap, g_arena, sizeof(g_arena)};
-static const WmPart* const g_parts[] = {&g_heap_part.part, &wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&g_heap_part.part, &LOOP, &wm_paging, &os_all_objects};
 
 int main(void)
 {
     Binary binary = {0};
     OsTaskHandle task = NULL;
     WmHeap* heap;
-    WmHeapStats before = {0}, during = {0}, after, now;
+    WmHeapStats before = {0}, during = {0}, after;
+    OsTaskMemoryUsage usage = {0};
     uint32_t i;
-    size_t code_during = 0U;
 
     log_file = fopen("vm_heap.log", "w");
     /* A new heap has nothing given out: before is all zeros. */
@@ -82,35 +82,29 @@ int main(void)
                               OS_TASK_PRIORITY_NORMAL) == 0 &&
                    task != NULL,
                "create task");
-        for (i = 0; task && i < 100000U && os_task_get_state(task) != OS_TASK_DEAD; ++i)
-        {
-            if (os_schedule() != 0)
-                break;
-            /* The most records the cache held, and the heap then. */
-            if (wm_code_cache_bytes() > code_during)
-            {
-                code_during = wm_code_cache_bytes();
-                wm_heap_stats(heap, &now);
-                during = now;
-            }
-        }
         if (task)
         {
-            printf("slices %u, records %zu, heap used %zu -> %zu\n", (unsigned)i, code_during, before.used, during.used);
+            expect(os_task_get_memory_usage(task, &usage) == 0, "what the task uses");
+            wm_heap_stats(heap, &during);
+            for (i = 0; i < 100000U && os_task_get_state(task) != OS_TASK_DEAD; ++i)
+            {
+                if (os_schedule() != 0)
+                    break;
+            }
+            printf("slices %u, code %u, heap used %zu -> %zu\n", (unsigned)i, (unsigned)usage.code_bytes, before.used, during.used);
             expect(os_task_get_state(task) == OS_TASK_DEAD, "task ends");
             expect(os_task_get_exit_code(task) == 0U, "task's result right");
-            /* Sanitizer builds run in place (wm_module_predecoded): no records then. */
-            expect(during.used >= before.used + code_during, "records come from the interpreter's heap");
-            expect(wm_heap_check(heap), "heap whole while code is cached");
+            expect(usage.code_bytes > 0U &&
+                       during.used >= before.used + usage.code_bytes + usage.stack_bytes + usage.resident_memory_bytes,
+                   "its code, stack and memory come from the interpreter's heap");
+            expect(wm_heap_check(heap), "heap whole while the module is loaded");
             expect(os_task_delete(task) == 0, "delete task");
         }
         free(binary.data);
     }
     expect(os_get_task_count() == 0U, "clean OS state");
     os_shutdown();
-    wm_code_cache_trim(0U);
     wm_heap_stats(heap, &after);
-    expect(wm_code_cache_bytes() == 0U, "code cache empty after trim");
     expect(wm_heap_check(heap), "heap checks after shutdown");
     expect(after.used == before.used, "everything back to the heap");
     expect(after.largest == after.free, "free memory in one piece");

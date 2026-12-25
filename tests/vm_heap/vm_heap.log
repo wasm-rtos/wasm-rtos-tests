@@ -2,13 +2,13 @@ PASS initialize OS over the heap
 PASS the interpreter's heap made
 PASS load vm_heap.wasm
 PASS create task
+PASS what the task uses
 PASS task ends
 PASS task's result right
-PASS records come from the interpreter's heap
-PASS heap whole while code is cached
+PASS its code, stack and memory come from the interpreter's heap
+PASS heap whole while the module is loaded
 PASS delete task
 PASS clean OS state
-PASS code cache empty after trim
 PASS heap checks after shutdown
 PASS everything back to the heap
 PASS free memory in one piece

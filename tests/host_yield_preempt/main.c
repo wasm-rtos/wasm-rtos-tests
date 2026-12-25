@@ -112,7 +112,7 @@ static const WmHostImport g_env[] = {
     {"host_yield", "v()", host_yield}, {"host_preempt", "v()", host_preempt}, {"host_publish", "v(i)", host_publish}};
 static const WmHostImports g_env_imports = {&wm_host_imports, "env", g_env, WM_COUNT(g_env), NULL};
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects};
 
 int main(void)
 {

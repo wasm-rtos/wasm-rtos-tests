@@ -240,7 +240,7 @@ static int32_t result_of(OsTaskHandle t)
     return (int32_t)v.value.i32;
 }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects};
 
 int main(void)
 {

@@ -137,7 +137,7 @@ static int32_t run_once(Mem* slow, uint32_t* slow_writes)
     return v.value.i32;
 }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects};
 
 int main(void)
 {

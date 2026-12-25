@@ -79,9 +79,12 @@ jobs:
           "$sdk/bin/clang" --version
           cc --version
 
+      # In each of the interpreter's loops; the tape last, as its logs are the artifacts.
       - name: Build and run every isolated test
         id: run_tests
-        run: bash ./run-tests.sh
+        run: |
+          LOOP=place bash ./run-tests.sh
+          bash ./run-tests.sh
 
       # The runner must produce every artifact. Committed copies are refreshed
       # by the main branch only: pull requests and other branches never get

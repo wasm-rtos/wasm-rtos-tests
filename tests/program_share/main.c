@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects};
 
 /*
  * Processes of one program share it (docs/decisions.md 9 of the kernel):
