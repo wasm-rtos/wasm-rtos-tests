@@ -155,7 +155,7 @@ static int oled_ones(void)
     return count;
 }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects};
 
 int main(void)
 {

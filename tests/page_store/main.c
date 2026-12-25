@@ -251,7 +251,7 @@ static uint32_t result_of(OsTaskHandle t)
     return os_task_get_return_value(t, &v) == 0 ? (uint32_t)v.value.i32 : 0xDEADBEEFU;
 }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
                                          &os_error_texts.part};
 
 int main(void)

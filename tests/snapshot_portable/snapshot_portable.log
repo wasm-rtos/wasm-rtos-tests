@@ -5,6 +5,8 @@ PASS every slice was saved and loaded into a new task
 PASS the program moved many times, stopped at many different places
 PASS the moved program computes what the uninterrupted one did
 PASS zero runs keep snapshots far smaller than memory
+PASS every slice was saved on one loop and loaded on the other
+PASS moved between the loops, the program computes the same
 PASS take one more snapshot
 PASS save it
 PASS another program refuses the snapshot

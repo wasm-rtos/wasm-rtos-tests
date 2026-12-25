@@ -171,7 +171,7 @@ static OS_HOST_FUNCTION(host_test_value_later)
 static const WmHostImport g_later[] = {{"host_test_value", "i(i)", host_test_value_later}};
 static const WmHostImports g_later_imports = {&wm_host_imports, "env", g_later, WM_COUNT(g_later), NULL};
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects};
 
 int main(void)
 {

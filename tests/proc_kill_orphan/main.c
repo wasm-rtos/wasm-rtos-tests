@@ -67,7 +67,7 @@ static void delete_all_tasks(void)
             os_task_delete(os_task_find_by_id(id));
 }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects};
 
 int main(void)
 {

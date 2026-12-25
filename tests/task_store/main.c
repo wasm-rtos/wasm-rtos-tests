@@ -54,7 +54,7 @@ static OsTaskMemoryUsage usage_of(OsTaskHandle task)
 
 static uint32_t interpreter_bytes(OsTaskHandle task) { return usage_of(task).interpreter_bytes; }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects};
 
 int main(void)
 {
@@ -71,12 +71,12 @@ int main(void)
               os_task_spawn(&b, bytes, size, NULL, 0, 0, 0) == 0 && os_get_program_count() == 1U,
           "two processes of one program, one program loaded");
     check(os_task_create(&own, bytes, size, "app_main", "own", 0U, OS_TASK_PRIORITY_NORMAL) == 0 &&
-              interpreter_bytes(own) > interpreter_bytes(b),
-          "a task that parsed the module for itself is charged for it; a process of the program is not");
+              interpreter_bytes(own) == interpreter_bytes(b),
+          "a task the host made is charged as a process is: for what is its own, not for a module others may share");
     /* The one that parsed the shared module goes first: the other's module and account stay whole. */
     check(a && os_task_delete(a) == 0, "the process that parsed the program's module deleted first");
     check(run_to_end(b) == 63 && os_task_delete(b) == 0, "the other runs to its end and is deleted");
-    check(run_to_end(own) == 63, "the task with its own module too");
+    check(run_to_end(own) == 63, "the task the host made too");
     os_task_delete(own);
 
     /* A memory limit: memory.grow past it is refused for that task alone. */

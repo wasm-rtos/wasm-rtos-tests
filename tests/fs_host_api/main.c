@@ -102,7 +102,7 @@ static uint8_t main_image[8192];
 static uint8_t extra_image[4096];
 static uint8_t scratch[8192];
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects};
 
 int main(void)
 {

@@ -114,7 +114,7 @@ static uint32_t counted(WmRuntime* runtime, WmInstance* instance, const char* na
     return result;
 }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
+static const WmPart* const g_parts[] = {&LOOP, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
                                          &os_error_texts.part};
 
 int main(void)

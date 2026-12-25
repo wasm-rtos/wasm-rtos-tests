@@ -7,7 +7,9 @@
 #include <string.h>
 #include "os_kernel.h" /* white-box: what the kernel's parts attach */
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
+/* The loop the programs run in from the next start on: another one is as another board. */
+static const WmPart* g_loop = &LOOP;
+static const WmPart* g_parts[] = {&LOOP, &wm_paging, &os_all_objects, &wm_error_texts.part, &hw_error_texts.part,
                                          &os_error_texts.part};
 
 /*
@@ -94,7 +96,7 @@ static uint32_t tar_add(uint8_t* image, uint32_t offset, const char* name, char 
 }
 
 /* The page store: slots in host memory. */
-#define SLOTS 512U
+#define SLOTS 1024U
 static uint8_t g_slots[SLOTS][4096];
 
 static int64_t store_write(const WmObject* self, uint32_t method, const uint32_t* args)
@@ -175,7 +177,8 @@ static int find(void* context, const char* name, const uint8_t** out_bytes, uint
 /* What the host does at every start: the kernel, its page store, its file system. */
 static void boot(const uint8_t* tar, uint32_t tar_size)
 {
-    static const OsPageStore store = { &os_page_store, 0U, &store_io, SLOTS, 256U, NULL };
+    static const OsPageStore store = { &os_page_store, 0U, &store_io, SLOTS, 512U, NULL };
+    g_parts[0] = g_loop;
     os_init(g_parts, WM_COUNT(g_parts));
     os_processes_add();
     wm_part_attach(&os_wasi.part);
@@ -184,9 +187,9 @@ static void boot(const uint8_t* tar, uint32_t tar_size)
     os_fs_mount("/", &os_fs_tar_driver, &g_tar);
 }
 
-#define TASKS 8
+#define TASKS 9
 static const char* const g_names[TASKS] = {"producer", "consumer", "locker", "contender", "ticker", "parent",
-                                           "reader", "spawned"};
+                                           "reader", "wide", "spawned"};
 static uint32_t g_ids[TASKS];
 static uint32_t g_queue_id;
 
@@ -195,7 +198,7 @@ static void start(void)
 {
     static const char* const entries[TASKS - 1] = {"app_main_producer", "app_main_consumer", "app_main_locker",
                                                    "app_main_contender", "app_main_ticker", "app_main_parent",
-                                                   "app_main_reader"};
+                                                   "app_main_reader", "app_main_wide"};
     OsQueueHandle queue = NULL;
     OsTimerHandle timer = NULL;
     OsTaskHandle t = NULL;
@@ -375,7 +378,8 @@ int main(void)
     ok(notifications() == g_expected_notifications, "the host's timer notified the ticker as often");
     os_shutdown();
 
-    /* Saved and restored after every millisecond. */
+    /* Saved and restored after every millisecond: on the same loop, then from one loop to the other and back. */
+    for (int cross = 0; cross < 2; ++cross)
     {
         uint32_t restores = 0;
         uint32_t differ = 0;
@@ -385,17 +389,22 @@ int main(void)
         for (i = 0; i < 2000U && !all_dead(); i++)
         {
             step();
+            if (cross)
+                g_loop = g_loop == &wm_loop_tape ? &wm_loop_place : &wm_loop_tape;
             if (sleep_and_wake(&s, tar, tar_size, 0U, &saved) != 0)
             {
                 all_ok = 0;
                 break;
             }
-            differ += !saves_the_same(&s);
+            /* The same state on the other loop is other bytes: the tape saves its whole innermost frame, slots nothing is in too. */
+            differ += !cross && !saves_the_same(&s);
             ++restores;
         }
         printf("  %u restores\n", restores);
-        ok(all_ok && restores > 50U, "saved and restored after every millisecond");
-        ok(differ == 0U, "saved again right after each restore, the system writes the same bytes");
+        ok(all_ok && restores > 50U, cross ? "saved on one loop and restored on the other after every millisecond"
+                                           : "saved and restored after every millisecond");
+        if (!cross)
+            ok(differ == 0U, "saved again right after each restore, the system writes the same bytes");
         ok(same_results(0U) && notifications() == g_expected_notifications,
            "and every program still ends with the same result");
         os_shutdown();

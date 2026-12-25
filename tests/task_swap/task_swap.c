@@ -54,6 +54,10 @@ uint32_t app_main_worker(void)
     return value;
 }
 
+/* Calls deep enough for its stack to grow several times: 60 when none was lost. */
+static uint32_t down(uint32_t depth) { return depth == 0U ? 0U : 1U + down(depth - 1U); }
+uint32_t app_main_deep(void) { return down(60U); }
+
 /* Called through a table of functions: the instance has a table of its own, made again when it comes back. */
 static uint32_t survived(uint32_t ok) { return ok ? 2U : 0U; }
 static uint32_t lost(uint32_t ok) { return ok ? 0U : 3U; }

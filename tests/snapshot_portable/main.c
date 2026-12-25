@@ -73,7 +73,7 @@ static uint32_t result_of(OsTaskHandle t)
     return (uint32_t)v.value.i32;
 }
 
-static const WmPart* const g_parts[] = {&wm_fast, &wm_paging, &os_all_objects};
+static const WmPart* g_parts[] = {&LOOP, &wm_paging, &os_all_objects};
 
 int main(void)
 {
@@ -136,6 +136,32 @@ int main(void)
     ok(hops > 20U, "the program moved many times, stopped at many different places");
     ok(t && result_of(t) == expected, "the moved program computes what the uninterrupted one did");
     ok(largest > 0U && largest < memory_bytes / 4U, "zero runs keep snapshots far smaller than memory");
+    os_task_delete(t);
+
+    /* The same, every slice on another kernel with the other loop, as between two boards that differ. */
+    t = create(&b);
+    ok_all = 1;
+    hops = 0U;
+    while (t && ok_all)
+    {
+        os_schedule();
+        if (os_task_get_state(t) == OS_TASK_DEAD)
+            break;
+        ok_all = os_task_get_snapshot_size(t, &size) == 0 && size > 0U;
+        free(image);
+        image = ok_all ? malloc(size) : NULL;
+        ok_all = image && os_task_save_snapshot(t, image, size, &size) == 0;
+        os_task_delete(t);
+        os_shutdown();
+        g_parts[0] = g_parts[0] == &wm_loop_tape ? &wm_loop_place : &wm_loop_tape;
+        ok_all = ok_all && os_init(g_parts, WM_COUNT(g_parts)) == 0;
+        t = ok_all ? create(&b) : NULL;
+        ok_all = ok_all && t && os_task_load_snapshot(t, image, size) == 0;
+        ++hops;
+    }
+    printf("     %u hops from loop to loop\n", hops);
+    ok(ok_all && hops > 20U, "every slice was saved on one loop and loaded on the other");
+    ok(t && result_of(t) == expected, "moved between the loops, the program computes the same");
     os_task_delete(t);
 
     /* Snapshots only load where they belong. */
