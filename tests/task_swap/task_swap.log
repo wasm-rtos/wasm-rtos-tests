@@ -42,6 +42,10 @@ PASS the receiver comes back for its item
 PASS short of heap for its stack to grow, a task waits, woken by RAM given up
 PASS and goes on where it stood, no call lost
 PASS short of heap at any amount, a task never waits for ever beside one that can go
+PASS the second of the same bytes takes none for its code
+PASS the first deleted, the second goes on
+PASS with the last the module goes
+PASS made short of heap at any step beside another of the same bytes, it runs right and nothing is left
 PASS a task with a table of its own, its limit lowered to its memory alone, swapped out
 PASS it comes back with its memory and its table, and ends
 PASS a failed write leaves the task in RAM and no state behind
