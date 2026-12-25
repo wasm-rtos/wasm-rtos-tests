@@ -17,7 +17,7 @@ PASS create a trivial task
 PASS recurse 10 deep
 PASS recurse 40 deep
 PASS a finished task still reports its peak
-MEASURED stack peak trivial=4 depth10=236 depth40=836
+MEASURED stack peak trivial=4 depth10=280 depth40=1000
 PASS deeper calls use more stack
 PASS use grows with depth
 PASS a new task's stack takes a fraction of its 4 KiB
